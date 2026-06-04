@@ -43,8 +43,9 @@ class CatalogRefresher:
                     error=str(result),
                 )
                 continue
-            catalog[provider.name] = result  # type: ignore[assignment]
+            catalog[provider.name] = result
 
+        assert not isinstance(result, Exception)  # For type checker
         return Ok(catalog)
 
     async def _fetch_provider(self, provider: ProviderSchema) -> list[CatalogEntry]:

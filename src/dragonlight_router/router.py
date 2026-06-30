@@ -611,31 +611,28 @@ class RouterEngine:
         """Assign a BackendTier based on model name heuristics.
 
         Tier ordering: LOCAL < SIMPLE < MODERATE < COMPLEX.
-        The MBR cascade starts at the estimated tier and escalates one step up
-        if no candidates are found, so tier assignment determines which requests
-        a model is eligible to serve as a primary (vs. fallback-only).
-
-        "versatile" general-purpose fast-inference models go to MODERATE so they
-        are reachable for SIMPLE-tier requests (MBR escalates LOCAL→SIMPLE→MODERATE
-        one step at a time).  Specialist frontier models stay at COMPLEX.
+        Uses highest-tier-wins: all keyword sets are checked and the
+        highest matching tier is returned. This prevents ordering bugs
+        where a SIMPLE keyword (e.g. "versatile") shadows a COMPLEX
+        keyword (e.g. "70b") in the same model name.
         """
         lower = model_id.lower()
         # Local/Ollama models run on-box — bypass all rate limits
         if lower.startswith("ollama/"):
             return BackendTier.LOCAL
-        # General-purpose "versatile" models serve any complexity level.
-        # Classify as SIMPLE so they are reachable even for LOCAL-estimated requests
-        # (MBR escalates LOCAL → SIMPLE when no LOCAL backends are available).
-        if "versatile" in lower:
-            return BackendTier.SIMPLE
-        # Frontier / reasoning / large specialist models → COMPLEX
+
+        tier = BackendTier.SIMPLE  # default floor
+
+        # Check MODERATE keywords
+        if any(kw in lower for kw in ("codestral", "coder", "instruct")):
+            tier = BackendTier.MODERATE
+
+        # Check COMPLEX keywords — highest priority, overrides all below
         complex_kws = ("70b", "405b", "pro", "v4", "kimi", "qwen3.5", "deepseek-r1")
         if any(kw in lower for kw in complex_kws):
-            return BackendTier.COMPLEX
-        # Code-specialist or mid-size instruct models → MODERATE
-        if any(kw in lower for kw in ("codestral", "coder", "instruct")):
-            return BackendTier.MODERATE
-        return BackendTier.SIMPLE
+            tier = BackendTier.COMPLEX
+
+        return tier
 
     def _collect_unique_model_ids(self) -> set[str]:
         """Collect model IDs from role matrix AND live catalog.

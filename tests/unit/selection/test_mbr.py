@@ -357,13 +357,13 @@ def test_estimate_complexity() -> None:
     )
     assert estimate_complexity(order) == BackendTier.MODERATE
 
-    # Reasoning or very long context -> COMPLEX
+    # Reasoning or very long context -> COMPLEX (must exceed COMPLEX_CONTEXT_THRESHOLD)
     order = DispatchOrder(
         intent_category="test",
         specific_intent="test",
         operator_message="test",
         system_prompt="",
-        context_tokens=9000,
+        context_tokens=40_000,
         requires_tool_use=False,
         requires_long_context=False,
     )
@@ -375,7 +375,7 @@ def test_estimate_complexity() -> None:
         specific_intent="test",
         operator_message="test",
         system_prompt="",
-        context_tokens=9000,
+        context_tokens=40_000,
         requires_tool_use=True,
         requires_long_context=True,
     )
@@ -402,13 +402,13 @@ class TestAC4NoDowngrade:
         complex_ = _make_config("complex-llm", BackendTier.COMPLEX)
         registry = _build_registry(simple, complex_)
 
-        # context_tokens > 8192 => estimate_complexity returns COMPLEX
+        # context_tokens > COMPLEX_CONTEXT_THRESHOLD => estimate_complexity returns COMPLEX
         order = DispatchOrder(
             intent_category="code",
             specific_intent="generate",
             operator_message="Build a full application",
             system_prompt="",
-            context_tokens=10_000,
+            context_tokens=40_000,
             requires_tool_use=False,
             requires_long_context=False,
         )
@@ -471,24 +471,27 @@ class TestAC4NoDowngrade:
         assert len(candidates) == 1
         assert candidates[0].tier == BackendTier.COMPLEX
 
-    def test_no_downgrade_when_only_lower_tier_available(self) -> None:
-        """[TM-001 AC-4] When only lower-tier backends exist, MBR returns Err not downgrade."""
+    def test_degraded_fallback_when_only_lower_tier_available(self) -> None:
+        """[TM-001 AC-4] When only lower-tier backends exist, MBR falls back (degraded)."""
         simple = _make_config("simple-only", BackendTier.SIMPLE)
         registry = _build_registry(simple)
 
-        # context_tokens > 8192 => COMPLEX requested
+        # context_tokens > COMPLEX_CONTEXT_THRESHOLD => COMPLEX requested
         order = DispatchOrder(
             intent_category="code",
             specific_intent="generate",
             operator_message="Big context request",
             system_prompt="",
-            context_tokens=10_000,
+            context_tokens=40_000,
             requires_tool_use=False,
             requires_long_context=False,
         )
 
         result = filter_by_capabilities(registry, order)
-        assert result.is_err(), "Expected Err when only lower-tier backends available"
+        assert result.is_ok(), "Expected degraded fallback to lower-tier backend"
+        candidates = result.unwrap()
+        assert len(candidates) == 1
+        assert candidates[0].name == "simple-only"
 
 
 # ---------------------------------------------------------------------------

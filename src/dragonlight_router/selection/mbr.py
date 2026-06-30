@@ -25,7 +25,13 @@ __all__ = [
     "filter_by_capabilities",
     "estimate_complexity",
     "TIER_ORDER",
+    "COMPLEX_CONTEXT_THRESHOLD",
 ]
+
+# Token count above which a request is classified as COMPLEX tier.
+# Factory prompts with tool schemas regularly exceed 8k tokens, so the
+# threshold is set high enough to avoid false escalation to COMPLEX.
+COMPLEX_CONTEXT_THRESHOLD: int = 32_768
 
 # Canonical tier ordering — index position defines rank (0 = lowest).
 TIER_ORDER: tuple[BackendTier, ...] = (
@@ -114,7 +120,12 @@ def _log_capability_filter_entry(order: DispatchOrder) -> None:
 def _resolve_tiers_to_try(
     requested_tier: BackendTier,
 ) -> Result[list[BackendTier], MBRNoCandidatesError]:
-    """Determine the tiers to try: requested tier and the next tier (if exists)."""
+    """Determine tiers to try: requested → higher → lower (degraded fallback).
+
+    Cascade order: requested tier first, then all higher tiers (upgrade),
+    then all lower tiers in descending order (degraded fallback). The
+    lower tiers are only reached when all higher tiers are exhausted.
+    """
     assert isinstance(requested_tier, BackendTier), "requested_tier must be a BackendTier"
 
     try:
@@ -124,8 +135,12 @@ def _resolve_tiers_to_try(
         return Err(MBRNoCandidatesError(f"Unknown tier: {requested_tier}"))
 
     tiers = [requested_tier]
+    # Upward escalation (higher tiers)
     if requested_index < len(TIER_ORDER) - 1:
         tiers.extend(TIER_ORDER[requested_index + 1 :])
+    # Downward fallback (lower tiers, highest-first)
+    if requested_index > 0:
+        tiers.extend(reversed(TIER_ORDER[:requested_index]))
 
     assert len(tiers) >= 1, "must have at least one tier to try"
     return Ok(tiers)
@@ -137,28 +152,69 @@ def _try_tiers(
     tiers_to_try: list[BackendTier],
     requested_tier: BackendTier,
 ) -> Result[list[BackendConfig], MBRNoCandidatesError]:
-    """Try each tier in order, returning the first with healthy candidates."""
+    """Try tiers: requested + higher first, then lower as degraded fallback.
+
+    Non-degraded candidates (requested tier and above) are collected first.
+    Degraded (lower) tiers are only tried when no non-degraded candidates
+    exist, preventing lower-tier models from being returned alongside
+    higher-tier ones when the higher tiers are healthy.
+    """
     assert len(tiers_to_try) >= 1, "must have at least one tier to try"
     assert all(isinstance(t, BackendTier) for t in tiers_to_try), "all tiers must be BackendTier"
 
-    all_candidates: list[BackendConfig] = []
+    requested_rank = _TIER_RANK[requested_tier]
+    primary: list[BackendConfig] = []
+    degraded_tiers: list[BackendTier] = []
+
     for tier in tiers_to_try:
-        logger.debug("trying tier", tier=tier.value)
+        is_degraded = _TIER_RANK[tier] < requested_rank
+        if is_degraded:
+            degraded_tiers.append(tier)
+            continue
+        logger.debug("trying tier", tier=tier.value, degraded=False)
         healthy = _candidates_for_tier(registry, order, tier, requested_tier)
         if healthy:
-            all_candidates.extend(healthy)
+            primary.extend(healthy)
 
-    if all_candidates:
-        return Ok(all_candidates)
+    if primary:
+        return Ok(primary)
 
+    return _try_degraded_tiers(
+        registry, order, degraded_tiers, requested_tier,
+    )
+
+
+def _try_degraded_tiers(
+    registry: BackendRegistry,
+    order: DispatchOrder,
+    degraded_tiers: list[BackendTier],
+    requested_tier: BackendTier,
+) -> Result[list[BackendConfig], MBRNoCandidatesError]:
+    """Last-resort fallback: try lower tiers when all higher tiers are empty."""
+    for tier in degraded_tiers:
+        logger.debug("trying tier", tier=tier.value, degraded=True)
+        healthy = _candidates_for_tier(
+            registry, order, tier, requested_tier, is_degraded=True,
+        )
+        if healthy:
+            logger.warning(
+                "mbr_degraded_fallback",
+                requested_tier=requested_tier.value,
+                fallback_tier=tier.value,
+                count=len(healthy),
+            )
+            return Ok(healthy)
+
+    all_tried = [requested_tier, *degraded_tiers]
     logger.warning(
         "no candidates found after trying tiers",
-        tried_tiers=[t.value for t in tiers_to_try],
+        tried_tiers=[t.value for t in all_tried],
     )
     return Err(
         MBRNoCandidatesError(
-            f"No candidates meet the required capability tier (requested: {requested_tier.value}) "
-            f"and health after trying tiers: {[t.value for t in tiers_to_try]}"
+            f"No candidates meet the required capability tier "
+            f"(requested: {requested_tier.value}) and health "
+            f"after trying tiers: {[t.value for t in all_tried]}"
         )
     )
 
@@ -168,8 +224,14 @@ def _candidates_for_tier(
     order: DispatchOrder,
     tier: BackendTier,
     requested_tier: BackendTier,
+    is_degraded: bool = False,
 ) -> list[BackendConfig]:
-    """Get healthy, capable candidates for a single tier."""
+    """Get healthy, capable candidates for a single tier.
+
+    Args:
+        is_degraded: When True, skip the no-downgrade invariant check.
+            Used for lower-tier fallback when all higher tiers are exhausted.
+    """
     assert isinstance(tier, BackendTier), "tier must be a BackendTier"
     assert isinstance(requested_tier, BackendTier), "requested_tier must be a BackendTier"
 
@@ -188,7 +250,8 @@ def _candidates_for_tier(
         logger.debug("no healthy candidates in tier after health filter", tier=tier.value)
         return []
 
-    _enforce_no_downgrade(healthy, requested_tier)
+    if not is_degraded:
+        _enforce_no_downgrade(healthy, requested_tier)
     logger.debug("found healthy candidates", tier=tier.value, count=len(healthy))
     return healthy
 
@@ -321,7 +384,7 @@ def estimate_complexity(order: DispatchOrder) -> BackendTier:
         tier = BackendTier.SIMPLE
     if order.requires_tool_use:
         tier = BackendTier.MODERATE
-    if order.context_tokens > 8192:
+    if order.context_tokens > COMPLEX_CONTEXT_THRESHOLD:
         tier = BackendTier.COMPLEX
 
     tier = _apply_intent_floor(tier, order.intent_category)

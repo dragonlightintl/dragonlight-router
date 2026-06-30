@@ -514,9 +514,9 @@ class TestIntentTierFloor:
 
     def test_heuristic_can_override_intent_upward(self):
         """[HAZ-013] High context_tokens can raise tier above intent floor."""
-        order = _make_order(intent_category="code_review", context_tokens=10000)
+        order = _make_order(intent_category="code_review", context_tokens=40_000)
         tier = estimate_complexity(order)
-        # context_tokens > 8192 → COMPLEX (overrides MODERATE floor upward)
+        # context_tokens > COMPLEX_CONTEXT_THRESHOLD → COMPLEX (overrides MODERATE floor upward)
         assert tier == BackendTier.COMPLEX
 
     def test_intent_floor_never_lowers_heuristic(self):

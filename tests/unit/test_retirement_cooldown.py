@@ -121,13 +121,17 @@ class TestTransientCooldown429:
         ht = HealthTracker()
         assert ht._suspend_ttl_429_s < ht._suspend_ttl_403_s
 
-    def test_429_does_not_trigger_provider_suspension(self):
-        """429 does not count toward provider-level suspension threshold."""
+    def test_429_triggers_provider_suspension_at_threshold(self):
+        """2+ model-level 429s suspend the whole provider with a short TTL —
+        further dispatches skip it instead of burning shared quota."""
         ht = HealthTracker()
         ht.record_error("openrouter/model-a", http_status=429)
-        ht.record_error("openrouter/model-b", http_status=429)
-        ht.record_error("openrouter/model-c", http_status=429)
         assert "openrouter" not in ht._suspended_providers
+        ht.record_error("openrouter/model-b", http_status=429)
+        assert "openrouter" in ht._suspended_providers
+        assert ht._suspended_provider_ttls["openrouter"] == 300.0
+        # Any model from the suspended provider reads as unavailable
+        assert ht.is_retired("openrouter/model-c") is True
 
     def test_429_increments_error_count(self):
         """429 also increments error count for circuit breaker."""

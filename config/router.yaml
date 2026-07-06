@@ -1,4 +1,5 @@
 state_dir: ./router_state
+admin_open: true
 catalog_ttl_hours: 24
 budget_flush_interval_s: 5
 default_top_n: 12
@@ -77,15 +78,6 @@ providers:
       rpm: 2
       rpd: 66000
       tpm: 1000000
-
-  - name: ollama
-    base_url: http://localhost:11434/v1
-    catalog_url: http://localhost:11434/v1/models
-    model_prefix: "ollama/"
-    rate_limits:
-      rpm: 999
-      rpd: null
-      tpm: null
 
   - name: anthropic
     base_url: https://api.anthropic.com/v1

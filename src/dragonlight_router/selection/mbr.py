@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import structlog
 
 from dragonlight_router.core.errors import MBRNoCandidatesError
@@ -58,8 +60,8 @@ _INTENT_TIER_FLOOR: dict[str, BackendTier] = {
     "code_review": BackendTier.MODERATE,
     "debugging": BackendTier.MODERATE,
     "spec_writing": BackendTier.MODERATE,
-    "code_generation": BackendTier.MODERATE,
-    "implementation": BackendTier.MODERATE,
+    "code_generation": BackendTier.SIMPLE,
+    "implementation": BackendTier.SIMPLE,
     "coherence_merge": BackendTier.MODERATE,
     "refactoring": BackendTier.MODERATE,
     "migration": BackendTier.MODERATE,
@@ -313,6 +315,10 @@ def _is_backend_healthy(
 
     if state.status == BackendStatus.KEY_INVALID:
         logger.debug("skipping key_invalid backend", backend_name=candidate.name, tier=tier.value)
+        return False
+
+    if candidate.env_key and not os.environ.get(candidate.env_key):
+        logger.debug("skipping unconfigured backend", backend_name=candidate.name, tier=tier.value)
         return False
 
     return True

@@ -861,12 +861,12 @@ async def _try_adapter_dispatch(
         result_msg = await asyncio.wait_for(
             adapter.generate_with_tools(
                 messages,
-                max_tokens=4096,
+                max_tokens=16384,
                 temperature=0.7,
                 tools=tools_list,
                 tool_choice=order.tool_choice,
             ),
-            timeout=300.0,
+            timeout=120.0,
         )
         latency_ms = (time.monotonic() - t0) * 1000.0
         content = result_msg.get("content", "") or ""
@@ -877,10 +877,7 @@ async def _try_adapter_dispatch(
 
         # Validate tool-use response: if tools were requested but the model
         # returned no tool_calls, treat as a dispatch failure so the cascade
-        # falls back to the next model.  Exception: finish_reason="stop"
-        # is legitimate (model chose to respond with text at end of a
-        # tool-use conversation).  finish_reason="length" is always a
-        # failure (truncated response).
+        # falls back to the next model.
         if finish_reason == "length":
             logger.warning(
                 "tool_use_truncated",
@@ -893,7 +890,16 @@ async def _try_adapter_dispatch(
                 f"from {backend_config.provider}/{backend_config.model}"
             ))
 
-        if not tool_calls_resp and (finish_reason != "stop" or tokens_out <= 2):
+        # Detect models emitting raw tool-call tokens as text instead of
+        # structured tool_calls (e.g. Kimi K2 on NIM).
+        _raw_tool_markers = ("<|tool_call", "<|function_call", "tool_calls_section")
+        has_raw_tool_tokens = any(m in content for m in _raw_tool_markers)
+
+        if not tool_calls_resp and (
+            finish_reason != "stop"
+            or tokens_out <= 50
+            or has_raw_tool_tokens
+        ):
             logger.warning(
                 "tool_use_no_tool_calls",
                 provider=backend_config.provider,
@@ -901,10 +907,12 @@ async def _try_adapter_dispatch(
                 finish_reason=finish_reason,
                 has_content=bool(content),
                 tokens_out=tokens_out,
+                has_raw_tool_tokens=has_raw_tool_tokens,
             )
             return Err(RuntimeError(
                 f"Tool-use requested but model returned no tool_calls "
-                f"(finish_reason={finish_reason!r}) "
+                f"(finish_reason={finish_reason!r}, "
+                f"raw_tokens={has_raw_tool_tokens}) "
                 f"from {backend_config.provider}/{backend_config.model}"
             ))
 
@@ -937,7 +945,7 @@ async def _try_adapter_dispatch(
     content_parts: list[str] = []
     async for chunk in adapter.generate(
         messages,
-        max_tokens=4096,
+        max_tokens=16384,
         temperature=0.7,
         stream=True,
     ):
@@ -1190,7 +1198,7 @@ def _try_cache_lookup(order: DispatchOrder) -> EngineResponse | None:
         system_prompt=order.system_prompt,
         messages=messages,
         temperature=0.7,
-        max_tokens=4096,
+        max_tokens=16384,
     )
 
     cached_value = cache.get(cache_key)
@@ -1231,7 +1239,7 @@ def _store_cache_response(order: DispatchOrder, response: EngineResponse) -> Non
         system_prompt=order.system_prompt,
         messages=messages,
         temperature=0.7,
-        max_tokens=4096,
+        max_tokens=16384,
     )
 
     cache_value = json.dumps(
@@ -1397,7 +1405,7 @@ async def _try_streaming_dispatch(
 
     async for chunk in adapter.generate(
         messages,
-        max_tokens=4096,
+        max_tokens=16384,
         temperature=0.7,
         stream=True,
     ):

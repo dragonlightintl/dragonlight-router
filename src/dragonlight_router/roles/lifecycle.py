@@ -19,7 +19,11 @@ from typing import Any
 
 import structlog
 
-from dragonlight_router.roles.auto_populate import classify_model, load_catalog
+from dragonlight_router.roles.auto_populate import (
+    _should_exclude,
+    classify_model,
+    load_catalog,
+)
 
 logger = structlog.get_logger()
 
@@ -320,6 +324,27 @@ def auto_seed_new_models(state_dir: Path) -> SeedResult:
             models_meta[model_id]["consecutive_misses"] = 0
 
         seeded += 1
+
+    # ── Purge models the current exclusion rules reject ──────────────────────
+    # Self-healing: models seeded before an exclusion pattern existed (e.g.
+    # image-modality models in the coding role) are removed from every role
+    # so they can never be dispatched text/tool-use work again.
+    purged: set[str] = set()
+    for role, role_list in matrix.get("roles", {}).items():
+        kept = []
+        for entry in role_list:
+            model_id = entry.get("model_id", "") if isinstance(entry, dict) else ""
+            if model_id and _should_exclude(model_id):
+                purged.add(model_id)
+                continue
+            kept.append(entry)
+        matrix["roles"][role] = kept
+    if purged:
+        logger.info(
+            "auto_seed_purged_excluded",
+            purged_count=len(purged),
+            sample=sorted(purged)[:8],
+        )
 
     # Sort each role by rank descending after inserting
     for role in _ROLES:

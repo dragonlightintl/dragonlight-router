@@ -32,21 +32,42 @@ def _resolve_config_path(config_path: Path | None) -> Path | None:
     return None
 
 
+def _apply_env_overrides(config: RouterConfig) -> RouterConfig:
+    """Apply environment overrides that win over file values and defaults.
+
+    DRAGONLIGHT_ROUTER_STATE_DIR pins the state directory to an absolute
+    location. Without it, the relative default ("./router_state") silently
+    creates a fresh per-cwd state dir with no model matrix, so every
+    dispatch fails with MBRNoCandidatesError. Explicit RouterEngine
+    keyword overrides still win — they are merged after config loading.
+    """
+    env_state = os.environ.get("DRAGONLIGHT_ROUTER_STATE_DIR")
+    if env_state:
+        config = config.model_copy(update={"state_dir": Path(env_state)})
+        logger.debug("state_dir_env_override", state_dir=env_state)
+    return config
+
+
 def load_config(config_path: Path | None = None) -> Result[RouterConfig, RouterConfigError]:
     """Load and validate router configuration.
 
-    Falls back to defaults if no config file is found.
+    Falls back to defaults if no config file is found. Environment
+    overrides (DRAGONLIGHT_ROUTER_STATE_DIR) apply on top of file values;
+    explicit RouterEngine keyword overrides apply on top of both.
     """
     resolved = _resolve_config_path(config_path)
 
     if resolved is None:
-        return Ok(RouterConfig())
+        return Ok(_apply_env_overrides(RouterConfig()))
 
     if not resolved.exists():
         logger.warning("config_file_not_found", path=str(resolved))
-        return Ok(RouterConfig())
+        return Ok(_apply_env_overrides(RouterConfig()))
 
-    return _load_yaml_config(resolved)
+    result = _load_yaml_config(resolved)
+    if isinstance(result, Ok):
+        return Ok(_apply_env_overrides(result.value))
+    return result
 
 
 def _load_yaml_config(path: Path) -> Result[RouterConfig, RouterConfigError]:

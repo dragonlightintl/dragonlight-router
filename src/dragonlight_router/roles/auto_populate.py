@@ -38,6 +38,8 @@ _EXCLUDE_PATTERNS: tuple[str, ...] = (
     "speech",
     "audio",
     "imagen",
+    "image",
+    "nano-banana",
     "veo",
     "lyria",
     "clip",

@@ -441,3 +441,28 @@ class TestAutoPopulateMatrixFileParity:
         result = auto_populate_matrix(tmp_path)
         on_disk = _read_matrix(tmp_path)
         assert result == on_disk
+
+
+class TestImageModelExclusion:
+    """Image-modality models must never enter the role matrix."""
+
+    def test_image_models_excluded(self):
+        from dragonlight_router.roles.auto_populate import classify_model
+
+        for model_id in (
+            "gemini/models/gemini-3-pro-image",
+            "gemini/models/gemini-3.1-flash-image-preview",
+            "openrouter/google/gemini-2.5-flash-image",
+            "gemini/models/nano-banana-pro-preview",
+        ):
+            assert classify_model(model_id) == {}, f"{model_id} must be excluded"
+
+    def test_text_models_not_excluded(self):
+        from dragonlight_router.roles.auto_populate import classify_model
+
+        for model_id in (
+            "gemini/models/gemini-2.5-pro",
+            "groq/llama-3.3-70b-versatile",
+            "mistral/codestral-latest",
+        ):
+            assert classify_model(model_id) != {}, f"{model_id} must not be excluded"

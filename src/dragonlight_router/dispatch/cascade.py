@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import json
 import time
 import types
@@ -1008,6 +1009,23 @@ def _build_engine_response(
     )
 
 
+_MESSAGE_STATUS_RE = re.compile(r"(?:error|status)[ :]+(\d{3})\b", re.IGNORECASE)
+
+
+def _status_from_message(exc: BaseException) -> int | None:
+    """Parse a trailing HTTP status from an adapter error message.
+
+    Adapters that raise plain RuntimeError('... error 404') carry the
+    status only in the string; without this fallback the health tracker
+    records http_status=None and phantom catalog models (404s) are never
+    retired — they reappear in every fallback chain.
+    """
+    match = _MESSAGE_STATUS_RE.search(str(exc))
+    if match is None:
+        return None
+    return int(match.group(1))
+
+
 def _record_adapter_failure(
     exc: RuntimeError | ValueError | ConnectionError | OSError | TypeError,
     backend_config: BackendConfig,
@@ -1020,6 +1038,7 @@ def _record_adapter_failure(
         or getattr(getattr(exc, "response", None), "status_code", None)
         or getattr(cause, "status_code", None)
         or getattr(getattr(cause, "response", None), "status_code", None)
+        or _status_from_message(exc)
     )
     ctx.health_tracker.record_error(backend_config.name, http_status=http_status)
 

@@ -138,6 +138,40 @@ def save_lifecycle_state(state_dir: Path, state: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _entry_model_id(entry: Any) -> str:
+    """Extract the model_id from a role entry; empty string when malformed."""
+    if not isinstance(entry, dict):
+        return ""
+    return str(entry.get("model_id", ""))
+
+
+def _split_excluded_entries(entries: list[Any]) -> tuple[list[Any], set[str]]:
+    """Partition role entries into (kept, excluded_model_ids)."""
+    kept: list[Any] = []
+    excluded: set[str] = set()
+    for entry in entries:
+        model_id = _entry_model_id(entry)
+        if model_id and _should_exclude(model_id):
+            excluded.add(model_id)
+        else:
+            kept.append(entry)
+    return kept, excluded
+
+
+def _purge_excluded_entries(matrix: dict[str, Any]) -> set[str]:
+    """Remove entries the current exclusion rules reject from every role.
+
+    Returns the set of purged model_ids across all roles.
+    """
+    purged: set[str] = set()
+    roles = matrix.get("roles", {})
+    for role, entries in roles.items():
+        kept, excluded = _split_excluded_entries(entries)
+        roles[role] = kept
+        purged |= excluded
+    return purged
+
+
 def _normalize_matrix(raw: dict[str, Any]) -> dict[str, Any]:
     """Normalize a flat-format matrix into the full schema.
 
@@ -329,16 +363,7 @@ def auto_seed_new_models(state_dir: Path) -> SeedResult:
     # Self-healing: models seeded before an exclusion pattern existed (e.g.
     # image-modality models in the coding role) are removed from every role
     # so they can never be dispatched text/tool-use work again.
-    purged: set[str] = set()
-    for role, role_list in matrix.get("roles", {}).items():
-        kept = []
-        for entry in role_list:
-            model_id = entry.get("model_id", "") if isinstance(entry, dict) else ""
-            if model_id and _should_exclude(model_id):
-                purged.add(model_id)
-                continue
-            kept.append(entry)
-        matrix["roles"][role] = kept
+    purged = _purge_excluded_entries(matrix)
     if purged:
         logger.info(
             "auto_seed_purged_excluded",

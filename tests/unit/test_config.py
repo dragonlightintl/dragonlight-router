@@ -232,3 +232,48 @@ class TestValidateProviderCatalogUrl:
 
         # Should not raise
         _validate_provider_urls(config)
+
+
+class TestStateDirEnvOverride:
+    """DRAGONLIGHT_ROUTER_STATE_DIR pins state_dir over file values and defaults."""
+
+    def test_env_overrides_default(self, tmp_path: Path, monkeypatch):
+        """With no config file, env var replaces the relative default."""
+        from dragonlight_router.config.loader import load_config
+        from dragonlight_router.result import Ok
+
+        state = tmp_path / "pinned_state"
+        monkeypatch.setenv("DRAGONLIGHT_ROUTER_STATE_DIR", str(state))
+        monkeypatch.delenv("DRAGONLIGHT_ROUTER_CONFIG", raising=False)
+
+        result = load_config(None)
+        assert isinstance(result, Ok)
+        assert result.value.state_dir == state
+
+    def test_env_overrides_file_value(self, tmp_path: Path, monkeypatch):
+        """Env var wins over a state_dir set in the YAML file."""
+        from dragonlight_router.config.loader import load_config
+        from dragonlight_router.result import Ok
+
+        config_file = tmp_path / "router.yaml"
+        config_file.write_text(f"state_dir: {tmp_path / 'file_state'}\n")
+        pinned = tmp_path / "env_state"
+        monkeypatch.setenv("DRAGONLIGHT_ROUTER_STATE_DIR", str(pinned))
+
+        result = load_config(config_file)
+        assert isinstance(result, Ok)
+        assert result.value.state_dir == pinned
+
+    def test_no_env_keeps_default(self, monkeypatch):
+        """Without the env var, the schema default is untouched."""
+        from pathlib import Path as _P
+
+        from dragonlight_router.config.loader import load_config
+        from dragonlight_router.result import Ok
+
+        monkeypatch.delenv("DRAGONLIGHT_ROUTER_STATE_DIR", raising=False)
+        monkeypatch.delenv("DRAGONLIGHT_ROUTER_CONFIG", raising=False)
+
+        result = load_config(None)
+        assert isinstance(result, Ok)
+        assert result.value.state_dir == _P("./router_state")

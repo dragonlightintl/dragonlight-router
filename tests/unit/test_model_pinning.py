@@ -1495,3 +1495,45 @@ class TestDispatchContextPinnedConfig:
         config = PinnedDispatchConfig(honor_health=False)
         ctx = _make_ctx(pinned_dispatch_config=config)
         assert ctx.pinned_dispatch_config.honor_health is False
+
+
+class TestPinnedModalityMismatch:
+    """A pinned order must not dispatch to a backend lacking its modalities."""
+
+    def test_text_order_pinned_to_image_model_fast_fails(self, make_backend_config):
+        backend, state, backend_config = _make_backend_and_state(
+            make_backend_config, name="gemini/models/gemini-3-pro-image",
+        )
+        registry = MagicMock(spec=BackendRegistry)
+        registry.get.return_value = (backend, state)
+        budget_tracker = MagicMock()
+        budget_tracker.has_capacity.return_value = True
+
+        # Rebuild capabilities with image_gen-only modalities
+        from dataclasses import replace
+        image_caps = replace(backend_config.capabilities, modalities=frozenset({"image_gen"}))
+        image_config = replace(backend_config, capabilities=image_caps)
+        backend.config = image_config
+
+        order = _make_order(model="gemini/models/gemini-3-pro-image")
+        ctx = _make_ctx(registry=registry, budget_tracker=budget_tracker)
+
+        result = _pinned_preflight(order, ctx)
+
+        assert isinstance(result, Err)
+        assert "modalities" in result.error.message
+
+    def test_matching_modality_pin_passes_preflight(self, make_backend_config):
+        backend, state, backend_config = _make_backend_and_state(
+            make_backend_config, name="pinned/text-model",
+        )
+        registry = MagicMock(spec=BackendRegistry)
+        registry.get.return_value = (backend, state)
+        budget_tracker = MagicMock()
+        budget_tracker.has_capacity.return_value = True
+
+        order = _make_order(model="pinned/text-model")
+        ctx = _make_ctx(registry=registry, budget_tracker=budget_tracker)
+
+        result = _pinned_preflight(order, ctx)
+        assert isinstance(result, Ok)

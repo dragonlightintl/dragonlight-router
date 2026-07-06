@@ -43,6 +43,8 @@ def _make_backend(
     supports_streaming: bool,
     supports_json_mode: bool,
     supports_system_prompts: bool,
+    *,
+    modalities: frozenset[str] = frozenset({"text"}),
 ) -> BackendConfig:
     """Helper to create a BackendConfig for testing (legacy _filter_by_capabilities tests)."""
     caps = BackendCapabilities(
@@ -51,6 +53,7 @@ def _make_backend(
         supports_streaming=supports_streaming,
         supports_json_mode=supports_json_mode,
         supports_system_prompts=supports_system_prompts,
+        modalities=modalities,
     )
     return BackendConfig(
         name=name,
@@ -74,6 +77,7 @@ def _make_config(
     supports_streaming: bool = True,
     supports_json_mode: bool = True,
     supports_system_prompts: bool = True,
+    modalities: frozenset[str] = frozenset({"text"}),
 ) -> BackendConfig:
     """Full BackendConfig for registry-level tests (AC4/AC5)."""
     return BackendConfig(
@@ -89,6 +93,7 @@ def _make_config(
             supports_streaming=supports_streaming,
             supports_json_mode=supports_json_mode,
             supports_system_prompts=supports_system_prompts,
+            modalities=modalities,
         ),
         cost=BackendCostProfile(0.0, 0.0),
         rate_limits=BackendRateLimits(30, 1000, 6000, 0),
@@ -612,6 +617,134 @@ class TestAC5LocalPassthrough:
         assert result.is_ok(), "LOCAL backend should pass through despite RATE_LIMITED"
         candidates = result.unwrap()
         assert any(c.name == "local-llm" for c in candidates)
+
+
+# ---------------------------------------------------------------------------
+# Modality-aware filtering — unconditional, runs before the requirements
+# short-circuit in _filter_by_capabilities
+# ---------------------------------------------------------------------------
+
+
+def _bare_text_order(**overrides) -> DispatchOrder:
+    """DispatchOrder with NO capability requirements (defaults modalities to text).
+
+    context_tokens=0, no tools, no system_prompt — _has_any_requirements
+    is False for this order, so it exercises the pre-short-circuit path.
+    """
+    defaults: dict = {
+        "intent_category": "test",
+        "specific_intent": "test",
+        "operator_message": "test",
+        "system_prompt": "",
+        "context_tokens": 0,
+        "requires_tool_use": False,
+        "requires_long_context": False,
+    }
+    defaults.update(overrides)
+    return DispatchOrder(**defaults)
+
+
+class TestModalityFiltering:
+    """Modality filtering must apply even when the order has no other requirements."""
+
+    def test_text_order_filters_image_backend_despite_no_requirements(self) -> None:
+        """A bare text order (no requirements) never receives an image_gen backend."""
+        from dragonlight_router.selection.mbr import _has_any_requirements
+
+        text_backend = _make_backend("text-llm", 8192, False, True, False, True)
+        image_backend = _make_backend(
+            "image-model", 8192, False, True, False, True,
+            modalities=frozenset({"image_gen"}),
+        )
+        order = _bare_text_order()
+
+        # Precondition: this order would trigger the requirements short-circuit.
+        assert _has_any_requirements(order) is False
+
+        filtered = _filter_by_capabilities([text_backend, image_backend], order)
+        assert text_backend in filtered
+        assert image_backend not in filtered
+
+    def test_image_gen_order_selects_only_image_capable(self) -> None:
+        """modalities_required={'image_gen'} keeps only image-capable candidates."""
+        text_backend = _make_backend("text-llm", 8192, True, True, True, True)
+        image_backend = _make_backend(
+            "image-model", 8192, False, True, False, True,
+            modalities=frozenset({"image_gen"}),
+        )
+        order = _bare_text_order(modalities_required=frozenset({"image_gen"}))
+
+        filtered = _filter_by_capabilities([text_backend, image_backend], order)
+        assert filtered == [image_backend]
+
+    def test_multi_modality_order_requires_caps_superset(self) -> None:
+        """{'vision','text'} order requires backends whose modalities are a superset."""
+        text_only = _make_backend("text-llm", 8192, True, True, True, True)
+        vision_only = _make_backend(
+            "vision-model", 8192, False, True, False, True,
+            modalities=frozenset({"vision"}),
+        )
+        vision_text = _make_backend(
+            "vision-text-model", 8192, True, True, True, True,
+            modalities=frozenset({"vision", "text"}),
+        )
+        order = _bare_text_order(modalities_required=frozenset({"vision", "text"}))
+
+        filtered = _filter_by_capabilities([text_only, vision_only, vision_text], order)
+        assert filtered == [vision_text]
+
+    def test_default_caps_backend_selectable_by_default_order(self) -> None:
+        """Backward compat: default modalities on both sides still match."""
+        backend = _make_backend("text-llm", 8192, False, True, False, True)
+        order = _bare_text_order()
+
+        filtered = _filter_by_capabilities([backend], order)
+        assert filtered == [backend]
+
+    def test_modality_filter_applies_alongside_other_requirements(self) -> None:
+        """Orders WITH requirements also exclude modality-mismatched backends."""
+        text_backend = _make_backend("text-llm", 128_000, True, True, True, True)
+        image_backend = _make_backend(
+            "image-model", 128_000, True, True, True, True,
+            modalities=frozenset({"image_gen"}),
+        )
+        order = _bare_text_order(
+            system_prompt="You are helpful.",
+            context_tokens=5000,
+            requires_tool_use=True,
+        )
+
+        filtered = _filter_by_capabilities([text_backend, image_backend], order)
+        assert filtered == [text_backend]
+
+    def test_meets_requirements_rejects_modality_mismatch(self) -> None:
+        """_meets_requirements itself enforces the modality subset check."""
+        from dragonlight_router.selection.mbr import _meets_requirements
+
+        image_caps = BackendCapabilities(
+            max_context_tokens=128_000,
+            supports_tool_use=True,
+            supports_streaming=True,
+            supports_json_mode=True,
+            supports_system_prompts=True,
+            modalities=frozenset({"image_gen"}),
+        )
+        order = _bare_text_order(context_tokens=1000)
+        assert _meets_requirements(image_caps, order) is False
+
+    def test_full_pipeline_excludes_image_backend_for_text_order(self) -> None:
+        """Registry-level: filter_by_capabilities never returns modality mismatches."""
+        text_cfg = _make_config("text-llm", BackendTier.LOCAL)
+        image_cfg = _make_config(
+            "image-model", BackendTier.LOCAL, modalities=frozenset({"image_gen"}),
+        )
+        registry = _build_registry(text_cfg, image_cfg)
+
+        result = filter_by_capabilities(registry, _bare_text_order())
+        assert result.is_ok()
+        names = [c.name for c in result.unwrap()]
+        assert "text-llm" in names
+        assert "image-model" not in names
 
 
 # ---------------------------------------------------------------------------

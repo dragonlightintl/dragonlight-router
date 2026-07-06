@@ -30,18 +30,18 @@ pytestmark = pytest.mark.unit
 
 def _make_engine_response(**overrides) -> EngineResponse:
     """Build an EngineResponse with sensible defaults, applying overrides."""
-    defaults = dict(
-        content="Hello, world!",
-        backend_used="anthropic/claude-sonnet-4-20250514",
-        backend_tier=BackendTier.COMPLEX,
-        tokens_in=100,
-        tokens_out=50,
-        estimated_cost_usd=0.001,
-        latency_ms=350.0,
-        was_fallback=False,
-        fallback_chain=["anthropic/claude-sonnet-4-20250514"],
-        dispatch_mode="cascade",
-    )
+    defaults: dict = {
+        "content": "Hello, world!",
+        "backend_used": "anthropic/claude-sonnet-4-20250514",
+        "backend_tier": BackendTier.COMPLEX,
+        "tokens_in": 100,
+        "tokens_out": 50,
+        "estimated_cost_usd": 0.001,
+        "latency_ms": 350.0,
+        "was_fallback": False,
+        "fallback_chain": ["anthropic/claude-sonnet-4-20250514"],
+        "dispatch_mode": "cascade",
+    }
     defaults.update(overrides)
     return EngineResponse(**defaults)
 
@@ -421,6 +421,44 @@ class TestOpenaiRequestToDispatchOrder:
         assert len(order.messages) == 4
         assert order.messages[2]["role"] == "assistant"
         assert order.messages[3]["role"] == "tool"
+
+
+class TestModalityHeader:
+    """x-dragonlight-modality header -> DispatchOrder.modalities_required."""
+
+    def test_single_modality_header(self):
+        """Header 'image_gen' produces frozenset({'image_gen'})."""
+        body = _minimal_openai_body()
+        headers = {"x-dragonlight-modality": "image_gen"}
+        order = openai_request_to_dispatch_order(body, headers)
+        assert order.modalities_required == frozenset({"image_gen"})
+
+    def test_multi_modality_header_strips_and_lowercases(self):
+        """Header 'Vision, text' produces frozenset({'vision', 'text'})."""
+        body = _minimal_openai_body()
+        headers = {"x-dragonlight-modality": "Vision, text"}
+        order = openai_request_to_dispatch_order(body, headers)
+        assert order.modalities_required == frozenset({"vision", "text"})
+
+    def test_absent_header_defaults_to_text(self):
+        """Without the header, modalities_required defaults to text."""
+        body = _minimal_openai_body()
+        order = openai_request_to_dispatch_order(body, {})
+        assert order.modalities_required == frozenset({"text"})
+
+    def test_empty_header_defaults_to_text(self):
+        """An empty header value falls back to the text default."""
+        body = _minimal_openai_body()
+        headers = {"x-dragonlight-modality": ""}
+        order = openai_request_to_dispatch_order(body, headers)
+        assert order.modalities_required == frozenset({"text"})
+
+    def test_whitespace_and_commas_only_defaults_to_text(self):
+        """A header of separators and whitespace yields no entries -> text default."""
+        body = _minimal_openai_body()
+        headers = {"x-dragonlight-modality": " , ,"}
+        order = openai_request_to_dispatch_order(body, headers)
+        assert order.modalities_required == frozenset({"text"})
 
 
 # ===========================================================================

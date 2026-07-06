@@ -83,9 +83,15 @@ def _make_profile(
     )
 
 
+def _text_capable(adapter: MagicMock) -> MagicMock:
+    """Mark a mock backend as text-capable for the modality filter."""
+    adapter.config.capabilities.modalities = frozenset({"text"})
+    return adapter
+
+
 def _make_mock_adapter(response_text: str) -> MagicMock:
     """Build a mock GenerativeBackend yielding a single chunk."""
-    adapter = MagicMock(spec=GenerativeBackend)
+    adapter = _text_capable(MagicMock(spec=GenerativeBackend))
 
     async def _generate(*args: Any, **kwargs: Any) -> Any:
         yield response_text
@@ -96,7 +102,7 @@ def _make_mock_adapter(response_text: str) -> MagicMock:
 
 def _make_raising_adapter(exc: Exception) -> MagicMock:
     """Build a mock adapter whose generate() raises."""
-    adapter = MagicMock(spec=GenerativeBackend)
+    adapter = _text_capable(MagicMock(spec=GenerativeBackend))
 
     async def _generate(*args: Any, **kwargs: Any) -> Any:
         raise exc
@@ -405,8 +411,8 @@ class TestResolveAvailableModels:
     """Spec: calibration-audit-v0.1.0-spec"""
 
     def test_all_models(self) -> None:
-        adapter1 = MagicMock(spec=GenerativeBackend)
-        adapter2 = MagicMock(spec=GenerativeBackend)
+        adapter1 = _text_capable(MagicMock(spec=GenerativeBackend))
+        adapter2 = _text_capable(MagicMock(spec=GenerativeBackend))
         engine = MagicMock()
         engine._registry.all_backends.return_value = [
             ("m1", adapter1, "healthy"),
@@ -417,8 +423,8 @@ class TestResolveAvailableModels:
         assert "m2" in result
 
     def test_with_filter(self) -> None:
-        adapter1 = MagicMock(spec=GenerativeBackend)
-        adapter2 = MagicMock(spec=GenerativeBackend)
+        adapter1 = _text_capable(MagicMock(spec=GenerativeBackend))
+        adapter2 = _text_capable(MagicMock(spec=GenerativeBackend))
         engine = MagicMock()
         engine._registry.all_backends.return_value = [
             ("m1", adapter1, "healthy"),
@@ -438,14 +444,14 @@ class TestResolveJudge:
     """Spec: calibration-audit-v0.1.0-spec"""
 
     def test_specified_judge_found(self) -> None:
-        adapter = MagicMock(spec=GenerativeBackend)
+        adapter = _text_capable(MagicMock(spec=GenerativeBackend))
         engine = MagicMock()
         engine._registry.get.return_value = (adapter, "healthy")
         result = _resolve_judge(engine, "judge-model")
         assert result is adapter
 
     def test_specified_judge_not_found_fallback_classification(self) -> None:
-        adapter = MagicMock(spec=GenerativeBackend)
+        adapter = _text_capable(MagicMock(spec=GenerativeBackend))
         engine = MagicMock()
         engine._registry.get.return_value = (None, None)
         engine._classification_adapter = adapter
@@ -453,7 +459,7 @@ class TestResolveJudge:
         assert result is adapter
 
     def test_fallback_to_first_backend(self) -> None:
-        adapter = MagicMock(spec=GenerativeBackend)
+        adapter = _text_capable(MagicMock(spec=GenerativeBackend))
         engine = MagicMock()
         engine._registry.get.return_value = (None, None)
         engine._classification_adapter = None
@@ -472,14 +478,14 @@ class TestResolveJudge:
         assert result is None
 
     def test_no_judge_model_specified_uses_classification(self) -> None:
-        adapter = MagicMock(spec=GenerativeBackend)
+        adapter = _text_capable(MagicMock(spec=GenerativeBackend))
         engine = MagicMock()
         engine._classification_adapter = adapter
         result = _resolve_judge(engine, None)
         assert result is adapter
 
     def test_no_judge_model_no_classification_fallback(self) -> None:
-        adapter = MagicMock(spec=GenerativeBackend)
+        adapter = _text_capable(MagicMock(spec=GenerativeBackend))
         engine = MagicMock()
         engine._classification_adapter = None
         engine._registry.all_backends.return_value = [("m1", adapter, "ok")]
@@ -515,7 +521,7 @@ class TestRunBenchmarkCli:
         assert not (tmp_path / "output" / "benchmark_profiles.json").exists()
 
     async def test_no_judge_available(self, tmp_path: Path) -> None:
-        adapter = MagicMock(spec=GenerativeBackend)
+        adapter = _text_capable(MagicMock(spec=GenerativeBackend))
         with (
             patch("dragonlight_router.router.RouterEngine") as mock_engine_cls,
             patch(

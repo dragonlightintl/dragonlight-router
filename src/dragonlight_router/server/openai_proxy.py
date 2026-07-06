@@ -25,9 +25,8 @@ from dragonlight_router.core.types import (
     EngineResponse,
     ModelNotFoundError,
     ModelUnhealthyError,
-    StreamChunk,
 )
-from dragonlight_router.result import Err, Ok
+from dragonlight_router.result import Ok
 from dragonlight_router.router import RouterEngine
 
 logger = structlog.get_logger()
@@ -118,6 +117,21 @@ def _estimate_context_tokens(messages: list[dict[str, Any]]) -> int:
     return max(1, total_chars // 4)
 
 
+def _parse_modalities(headers: dict[str, str]) -> frozenset[str]:
+    """Parse the x-dragonlight-modality header into a modality set.
+
+    The header is comma-separated (e.g. "image_gen" or "vision,text").
+    Entries are whitespace-stripped and lowercased; empty entries are
+    dropped. An absent header — or one that yields no entries — defaults
+    to frozenset({"text"}) so plain chat traffic keeps text-only routing.
+    """
+    raw = headers.get("x-dragonlight-modality", "")
+    modalities = frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
+    if not modalities:
+        return frozenset({"text"})
+    return modalities
+
+
 def openai_request_to_dispatch_order(
     body: dict[str, Any],
     headers: dict[str, str],
@@ -151,6 +165,7 @@ def openai_request_to_dispatch_order(
         tool_choice=tool_choice,
         messages=tuple(messages),
         fallback_policy=fallback_policy,
+        modalities_required=_parse_modalities(headers),
         min_output_tokens=0,
     )
 
@@ -467,7 +482,13 @@ async def models_handler(request: Request) -> JSONResponse:
 
     models = _build_auto_models()
 
-    for name, backend, state in engine._registry.all_backends():
+    # /v1/models describes the chat-completions surface: list only
+    # text-capable backends. Media/embedding backends are dispatchable via
+    # X-Dragonlight-Modality but are not chat models and would pollute
+    # model-picker UIs (and invite doomed pins) if advertised here.
+    for _name, backend, _state in engine._registry.all_backends():
+        if "text" not in backend.config.capabilities.modalities:
+            continue
         models.append({
             "id": backend.config.name,
             "object": "model",

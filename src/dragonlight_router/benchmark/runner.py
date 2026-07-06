@@ -514,6 +514,8 @@ def _resolve_available_models(
     for name, backend, _state in engine._registry.all_backends():
         if model_filter is not None and name not in model_filter:
             continue
+        if "text" not in backend.config.capabilities.modalities:
+            continue  # chat-completion benchmarks are text-only
         available[name] = backend
     return available
 
@@ -576,8 +578,11 @@ def _resolve_judge(
         adapter: GenerativeBackend = engine._classification_adapter
         return adapter
 
-    # Fall back to first available backend
+    # Fall back to the first available TEXT backend — a non-text judge
+    # (embedding/image model) would corrupt every benchmark score.
     for _name, backend, _state in engine._registry.all_backends():
+        if "text" not in backend.config.capabilities.modalities:
+            continue
         fallback: GenerativeBackend = backend
         return fallback
 

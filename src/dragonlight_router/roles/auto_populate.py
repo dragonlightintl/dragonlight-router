@@ -224,6 +224,102 @@ def _should_exclude(model_id: str) -> bool:
     return any(pat in name for pat in _EXCLUDE_PATTERNS)
 
 
+# ─── Modality classification ──────────────────────────────────────────────────
+# Name-pattern → modality tags. A model matching any pattern carries the
+# union of matched tags; a model matching none is a plain text model.
+# This REPLACES registration-time exclusion: non-text models register with
+# their true modalities and are reachable only by orders that require them.
+# (_EXCLUDE_PATTERNS/_GUARD_PATTERNS still gate the TEXT role matrix — text
+# roles like "coding" must never rank an image model.)
+_MODALITY_PATTERNS: tuple[tuple[str, frozenset[str]], ...] = (
+    ("imagen", frozenset({"image_gen"})),
+    ("image", frozenset({"image_gen"})),
+    ("nano-banana", frozenset({"image_gen"})),
+    ("diffusion", frozenset({"image_gen"})),
+    ("veo", frozenset({"video_gen"})),
+    ("lyria", frozenset({"audio_gen"})),
+    ("-tts", frozenset({"tts"})),
+    ("tts", frozenset({"tts"})),
+    ("speech", frozenset({"tts", "stt"})),
+    ("whisper", frozenset({"stt"})),
+    ("parakeet", frozenset({"stt"})),
+    ("audio", frozenset({"stt", "audio_gen"})),
+    ("embed", frozenset({"embedding"})),
+    ("clip", frozenset({"embedding", "vision"})),
+    ("nvclip", frozenset({"embedding", "vision"})),
+    ("ocr", frozenset({"vision"})),
+    ("deplot", frozenset({"vision"})),
+    ("vila", frozenset({"vision"})),
+    ("neva", frozenset({"vision"})),
+    ("kosmos", frozenset({"vision"})),
+    ("parse", frozenset({"vision"})),
+    ("translate", frozenset({"translation"})),
+    ("deep-research", frozenset({"research"})),
+    ("live", frozenset({"realtime"})),
+    ("realtime", frozenset({"realtime"})),
+    ("robotics", frozenset({"robotics"})),
+    ("reward", frozenset({"reward"})),
+    ("aqa", frozenset({"grounded_qa"})),
+    ("gliner", frozenset({"extraction"})),
+    ("ising-calibration", frozenset({"other"})),
+    ("antigravity", frozenset({"other"})),
+    ("vibe-cli", frozenset({"other"})),
+)
+
+
+# Vision-capable TEXT flagships: chat models that also accept images.
+# These carry {"text", "vision"} so orders requiring "vision,text" (chat
+# over an image) resolve to real multimodal chat models rather than
+# vision-only specialty models. Name heuristics are priors; spectrography
+# probes refine them.
+_MULTIMODAL_TEXT_PATTERNS: tuple[str, ...] = (
+    "gemini-2.5",
+    "gemini-3",
+    "gemini-2.0-flash",
+    "gpt-4o",
+    "gpt-4.1",
+    "gpt-5",
+    "claude-",
+    "pixtral",
+    "-vl-",
+    "-vl:",
+    "llama-4",
+)
+
+
+def _media_tags(name: str) -> frozenset[str]:
+    """Union of exclusive media-modality tags matched by *name*."""
+    tags: set[str] = set()
+    for pattern, modality_tags in _MODALITY_PATTERNS:
+        if pattern in name:
+            tags |= modality_tags
+    return frozenset(tags)
+
+
+def classify_modalities(model_id: str) -> frozenset[str]:
+    """Return the modality tags for a model_id from name heuristics.
+
+    Precedence: guard/moderation models tag {"moderation"}; models
+    matching a media pattern carry ONLY their media tags (an image
+    generator must never satisfy a text order even when its name also
+    matches a flagship family like "gemini-3"); vision-capable text
+    flagships tag {"text", "vision"}; everything else is {"text"}.
+    Never returns an empty set.
+    """
+    assert isinstance(model_id, str), "model_id must be a string"
+    name = _name_lower(model_id)
+
+    if any(pat in name for pat in _GUARD_PATTERNS):
+        return frozenset({"moderation"})
+
+    media = _media_tags(name)
+    if media:
+        return media
+    if any(pat in name for pat in _MULTIMODAL_TEXT_PATTERNS):
+        return frozenset({"text", "vision"})
+    return frozenset({"text"})
+
+
 def classify_model(model_id: str) -> dict[str, int]:
     """Return ``{role: estimated_rank}`` for a model_id based on name heuristics.
 

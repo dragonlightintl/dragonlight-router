@@ -1886,12 +1886,92 @@ class TestAsyncRefreshCatalogUnexpectedType:
         asyncio.run(run_test())
 
 
-class TestRegistrationExcludesModalityMismatches:
-    """Catalog-sourced media models never become registered backends."""
+class TestRegistrationTagsModalities:
+    """Catalog-sourced media models register unfiltered, tagged by modality."""
 
-    def test_image_model_in_catalog_not_registered(self, tmp_path):
-        import json
+    def _build_engine(self, tmp_path) -> RouterEngine:
+        state_dir = tmp_path / "state"
+        state_dir.mkdir()
+        config = {
+            "state_dir": str(state_dir),
+            "providers": [
+                {
+                    "name": "gemini",
+                    "base_url": "https://generativelanguage.googleapis.com",
+                    "model_prefix": "gemini/",
+                    "env_key": "GEMINI_API_KEY",
+                    "rate_limits": {"rpm": 30},
+                },
+            ],
+        }
+        config_path = tmp_path / "router.yaml"
+        config_path.write_text(yaml.dump(config))
+        (state_dir / "model_role_matrix.json").write_text(
+            json.dumps(
+                {
+                    "coding": {"gemini/models/gemini-2.5-pro": 80},
+                }
+            )
+        )
 
+        from dragonlight_router.catalog.cache import CatalogCache
+
+        cache = CatalogCache(cache_path=state_dir / "provider_catalog.json", ttl_hours=24)
+        cache.set(
+            {
+                "gemini": [
+                    CatalogEntry(model_id="gemini/models/gemini-2.5-pro", provider="gemini"),
+                    CatalogEntry(model_id="gemini/models/gemini-3-pro-image", provider="gemini"),
+                    CatalogEntry(
+                        model_id="gemini/models/nano-banana-pro-preview", provider="gemini"
+                    ),
+                    CatalogEntry(
+                        model_id="gemini/models/gemini-2.5-pro-preview-tts", provider="gemini"
+                    ),
+                ],
+            }
+        )
+        return RouterEngine(config_path=config_path)
+
+    def _modalities_of(self, engine: RouterEngine, model_id: str) -> frozenset[str]:
+        backend, _state = engine._registry.get(model_id)
+        assert backend is not None, f"{model_id} not registered"
+        return backend.config.capabilities.modalities
+
+    def test_media_models_registered(self, tmp_path):
+        engine = self._build_engine(tmp_path)
+        registered = set(engine._registry.all_model_ids())
+        assert "gemini/models/gemini-2.5-pro" in registered
+        assert "gemini/models/gemini-3-pro-image" in registered
+        assert "gemini/models/nano-banana-pro-preview" in registered
+        assert "gemini/models/gemini-2.5-pro-preview-tts" in registered
+
+    def test_media_models_tagged_with_modalities(self, tmp_path):
+        engine = self._build_engine(tmp_path)
+        assert self._modalities_of(engine, "gemini/models/gemini-3-pro-image") == frozenset(
+            {"image_gen"}
+        )
+        assert self._modalities_of(engine, "gemini/models/nano-banana-pro-preview") == frozenset(
+            {"image_gen"}
+        )
+        assert self._modalities_of(engine, "gemini/models/gemini-2.5-pro-preview-tts") == frozenset(
+            {"tts"}
+        )
+
+    def test_text_model_tagged_text(self, tmp_path):
+        engine = self._build_engine(tmp_path)
+        # gemini-2.5-pro is a vision-capable chat flagship: {"text", "vision"}.
+        # The load-bearing property is that "text" is present (selectable for
+        # text work) and no media-gen tag is.
+        tags = self._modalities_of(engine, "gemini/models/gemini-2.5-pro")
+        assert "text" in tags
+        assert tags == frozenset({"text", "vision"})
+
+
+class TestRoleSelectionModalityGate:
+    """Role-based selection never returns non-text backends (review finding)."""
+
+    def _engine_with_media_catalog(self, tmp_path):
         state_dir = tmp_path / "state"
         state_dir.mkdir()
         config = {
@@ -1911,21 +1991,39 @@ class TestRegistrationExcludesModalityMismatches:
         (state_dir / "model_role_matrix.json").write_text(json.dumps({
             "coding": {"gemini/models/gemini-2.5-pro": 80},
         }))
-
         from dragonlight_router.catalog.cache import CatalogCache
         cache = CatalogCache(cache_path=state_dir / "provider_catalog.json", ttl_hours=24)
         cache.set({
             "gemini": [
                 CatalogEntry(model_id="gemini/models/gemini-2.5-pro", provider="gemini"),
                 CatalogEntry(model_id="gemini/models/gemini-3-pro-image", provider="gemini"),
-                CatalogEntry(model_id="gemini/models/nano-banana-pro-preview", provider="gemini"),
                 CatalogEntry(model_id="gemini/models/gemini-2.5-pro-preview-tts", provider="gemini"),
+                CatalogEntry(model_id="gemini/models/text-embedding-004", provider="gemini"),
             ],
         })
+        return RouterEngine(config_path=config_path)
 
-        engine = RouterEngine(config_path=config_path)
+    def test_select_models_excludes_media_backends(self, tmp_path):
+        engine = self._engine_with_media_catalog(tmp_path)
+        ranked = engine.select_models("coding", top_n=100)
+        assert "gemini/models/gemini-2.5-pro" in ranked
+        assert "gemini/models/gemini-3-pro-image" not in ranked
+        assert "gemini/models/gemini-2.5-pro-preview-tts" not in ranked
+        assert "gemini/models/text-embedding-004" not in ranked
+
+    def test_select_for_task_excludes_media_backends(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+        engine = self._engine_with_media_catalog(tmp_path)
+        candidates = engine.select_for_task(
+            intent_category="coding", requires_tool_use=True,
+        )
+        ids = {c.model_id for c in candidates}
+        assert "gemini/models/gemini-3-pro-image" not in ids
+        assert "gemini/models/gemini-2.5-pro-preview-tts" not in ids
+        assert "gemini/models/text-embedding-004" not in ids
+
+    def test_media_backends_still_registered(self, tmp_path):
+        engine = self._engine_with_media_catalog(tmp_path)
         registered = set(engine._registry.all_model_ids())
-        assert "gemini/models/gemini-2.5-pro" in registered
-        assert "gemini/models/gemini-3-pro-image" not in registered
-        assert "gemini/models/nano-banana-pro-preview" not in registered
-        assert "gemini/models/gemini-2.5-pro-preview-tts" not in registered
+        assert "gemini/models/gemini-3-pro-image" in registered
+        assert "gemini/models/text-embedding-004" in registered

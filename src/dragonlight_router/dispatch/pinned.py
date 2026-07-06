@@ -82,6 +82,30 @@ def _pinned_preflight(
             )
         )
 
+    # Step 2b: Modality check — a pinned chat/text order must not dispatch
+    # to a backend that cannot serve it (e.g. model=<embedding model> on
+    # /v1/chat/completions). Fast-fail with a clear reason instead of
+    # burning a provider call and recording a spurious health failure.
+    if not order.modalities_required <= backend.config.capabilities.modalities:
+        logger.info(
+            "pinned_dispatch_rejected",
+            model=model_name,
+            reason="modality_mismatch",
+            required=sorted(order.modalities_required),
+            supported=sorted(backend.config.capabilities.modalities),
+            request_id=order.request_id,
+        )
+        return Err(
+            ModelNotFoundError(
+                model=model_name,
+                message=(
+                    f"Pinned model '{model_name}' does not support required "
+                    f"modalities {sorted(order.modalities_required)} "
+                    f"(supports: {sorted(backend.config.capabilities.modalities)})"
+                ),
+            )
+        )
+
     # Step 3: Retired check
     if state.status == BackendStatus.RETIRED:
         logger.info(

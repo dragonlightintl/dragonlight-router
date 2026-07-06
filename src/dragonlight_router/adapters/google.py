@@ -97,6 +97,7 @@ class GoogleBackend(GenerativeBackend):
     def _build_url(self, model: str) -> str:
         """Build the streaming endpoint URL."""
         base = self._base_url.rstrip("/")
+        model = model.removeprefix("models/")
         return f"{base}/v1beta/models/{model}:streamGenerateContent?alt=sse"
 
     def _build_headers(self, api_key: str | None) -> dict[str, str]:

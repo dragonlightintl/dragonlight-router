@@ -92,6 +92,7 @@ class HealthTracker:
         self._suspend_ttl_s: float = suspend_ttl_403_s
         self._provider_403_counts: dict[str, int] = defaultdict(int)
         self._suspended_providers: dict[str, float] = {}
+        self._suspended_provider_ttls: dict[str, float] = {}
         self._provider_suspend_threshold: int = 2
         self._provider_suspend_ttl_s: float = provider_suspend_ttl_s
 
@@ -233,17 +234,26 @@ class HealthTracker:
         self._track_provider_suspension(provider, reason)
 
     def _track_provider_suspension(self, provider: str, reason: str) -> None:
-        """Track provider-level 403 counts and suspend provider if threshold hit."""
-        if not reason.startswith("403"):
+        """Track provider-level error counts and suspend provider if threshold hit.
+
+        Handles both 403 (auth/budget) and 429 (rate limit) errors.
+        When multiple models from the same provider hit rate limits,
+        the entire provider is suspended so the cascade skips to
+        alternative providers instead of burning through shared quotas.
+        """
+        if not (reason.startswith("403") or reason.startswith("429")):
             return
         self._provider_403_counts[provider] += 1
         if self._provider_403_counts[provider] >= self._provider_suspend_threshold:
+            ttl = 300.0 if reason.startswith("429") else self._provider_suspend_ttl_s
             self._suspended_providers[provider] = time.time()
+            self._suspended_provider_ttls[provider] = ttl
             logger.warning(
                 "provider_suspended",
                 provider=provider,
+                reason=reason,
                 count=self._provider_403_counts[provider],
-                ttl_s=self._provider_suspend_ttl_s,
+                ttl_s=ttl,
             )
 
     def _is_retired_or_suspended(self, model_id: str) -> bool:
@@ -267,13 +277,15 @@ class HealthTracker:
                 return True
             del self._suspended[model_id]
             self._suspended_ttls.pop(model_id, None)
-        # Provider-level suspension (budget exhaustion)
+        # Provider-level suspension (budget exhaustion / rate limiting)
         provider = model_id.split("/", 1)[0] if "/" in model_id else model_id
         if provider in self._suspended_providers:
+            ttl = self._suspended_provider_ttls.get(provider, self._provider_suspend_ttl_s)
             elapsed = time.time() - self._suspended_providers[provider]
-            if elapsed < self._provider_suspend_ttl_s:
+            if elapsed < ttl:
                 return True
             del self._suspended_providers[provider]
+            self._suspended_provider_ttls.pop(provider, None)
             self._provider_403_counts[provider] = 0
         # DB fallback — catches retirements from other processes
         if self._db is not None:

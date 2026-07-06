@@ -39,6 +39,7 @@ _PROVIDER_MAP: types.MappingProxyType[str, type[GenerativeBackend]] = types.Mapp
         "anthropic": AnthropicBackend,
         "cerebras": CerebrasBackend,
         "cohere": CohereBackend,
+        "gemini": GoogleBackend,
         "google": GoogleBackend,
         "groq": GroqBackend,
         "local": LocalBackend,

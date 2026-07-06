@@ -488,11 +488,12 @@ class TestIntentTierFloor:
         tier = estimate_complexity(order)
         assert tier in (BackendTier.MODERATE, BackendTier.COMPLEX)
 
-    def test_code_generation_gets_moderate_tier(self):
-        """[HAZ-013] 'code_generation' intent → at least MODERATE tier."""
+    def test_code_generation_gets_simple_tier_floor(self):
+        """'code_generation' floor is SIMPLE — scoped codegen work units run
+        fine on fast models; heuristics (tool use, context) still upgrade."""
         order = _make_order(intent_category="code_generation", context_tokens=100)
         tier = estimate_complexity(order)
-        assert tier in (BackendTier.MODERATE, BackendTier.COMPLEX)
+        assert tier in (BackendTier.SIMPLE, BackendTier.MODERATE, BackendTier.COMPLEX)
 
     def test_data_analysis_gets_simple_tier(self):
         """[HAZ-013] 'data_analysis' intent → at least SIMPLE tier."""

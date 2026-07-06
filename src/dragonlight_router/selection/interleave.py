@@ -106,7 +106,16 @@ def _try_place_best(
     remaining: list[ModelScore],
     max_consecutive: int,
 ) -> bool:
-    """Place the best valid candidate by score order, respecting consecutive constraint."""
+    """Place the best candidate by score order that keeps the remainder feasible.
+
+    Pure score-order placement dead-ends: with [g, g, n, n, n] and
+    max_consecutive=1, taking g first forces the tail to end n, n. Each
+    candidate is checked with a completion-feasibility lookahead; the
+    score-best candidate whose placement still allows a legal completion
+    wins. When no placement is feasible (constraint unsatisfiable from
+    here), the placeable candidate from the most-loaded provider is used
+    to minimize tail violations.
+    """
     assert isinstance(remaining, list), "remaining must be a list"
     assert len(remaining) > 0, "remaining must not be empty"
 
@@ -118,9 +127,61 @@ def _try_place_best(
     if not placeable:
         return False
 
-    best_idx, best_candidate = min(placeable, key=lambda pair: pair[0])
+    for idx, candidate in placeable:  # score order
+        if _placement_feasible(result, remaining, idx, max_consecutive):
+            result.append(candidate)
+            remaining.pop(idx)
+            return True
+
+    counts = Counter(c.provider for c in remaining)
+    best_idx, best_candidate = max(
+        placeable, key=lambda pair: counts[pair[1].provider],
+    )
     result.append(best_candidate)
     remaining.pop(best_idx)
+    return True
+
+
+def _placement_feasible(
+    result: list[ModelScore],
+    remaining: list[ModelScore],
+    chosen_idx: int,
+    max_consecutive: int,
+) -> bool:
+    """Check whether a legal completion exists after placing remaining[chosen_idx].
+
+    For each provider q with n_q items left after the placement:
+    - q != chosen provider: the tail boundary lets q start fresh, so it fits
+      iff n_q <= max_consecutive * (others_q + 1).
+    - q == chosen provider with a tail run of r: the run can extend by at
+      most (max_consecutive - r) before needing a separator, so it fits
+      iff n_q <= (max_consecutive - r) + max_consecutive * others_q.
+    """
+    chosen = remaining[chosen_idx]
+    counts = Counter(c.provider for c in remaining)
+    counts[chosen.provider] -= 1
+    total = sum(counts.values())
+    if total == 0:
+        return True
+
+    run = 1
+    for item in reversed(result):
+        if item.provider == chosen.provider:
+            run += 1
+        else:
+            break
+    run = min(run, max_consecutive)  # placement itself was legal
+
+    for provider, n in counts.items():
+        if n == 0:
+            continue
+        others = total - n
+        if provider == chosen.provider:
+            allowed = (max_consecutive - run) + max_consecutive * others
+        else:
+            allowed = max_consecutive * (others + 1)
+        if n > allowed:
+            return False
     return True
 
 

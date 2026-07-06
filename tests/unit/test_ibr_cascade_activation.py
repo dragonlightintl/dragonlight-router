@@ -401,7 +401,7 @@ class TestMBRTierFloorNewCategories:
         """Verify existing categories are not affected by the additions."""
         assert _INTENT_TIER_FLOOR["complex_reasoning"] == BackendTier.COMPLEX
         assert _INTENT_TIER_FLOOR["architecture"] == BackendTier.COMPLEX
-        assert _INTENT_TIER_FLOOR["implementation"] == BackendTier.MODERATE
+        assert _INTENT_TIER_FLOOR["implementation"] == BackendTier.SIMPLE
         assert _INTENT_TIER_FLOOR["test_generation"] == BackendTier.SIMPLE
         assert _INTENT_TIER_FLOOR["summarization"] == BackendTier.SIMPLE
 

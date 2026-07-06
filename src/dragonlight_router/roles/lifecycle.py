@@ -134,18 +134,44 @@ def save_lifecycle_state(state_dir: Path, state: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
+def _normalize_matrix(raw: dict[str, Any]) -> dict[str, Any]:
+    """Normalize a flat-format matrix into the full schema.
+
+    RoleMatrix accepts two formats: full schema ({"roles": {role: [entries]}})
+    and flat ({role: {model_id: rank}}). Seeding mutates matrix["roles"], so a
+    flat matrix must be converted first — otherwise the flat role entries
+    (including custom roles like "classification") are silently shadowed the
+    moment a "roles" key appears, and RoleMatrix stops seeing them.
+    """
+    if "roles" in raw:
+        return raw
+    roles: dict[str, Any] = {}
+    for key, value in raw.items():
+        if isinstance(value, dict):
+            roles[key] = [
+                {"model_id": model_id, "rank": rank}
+                for model_id, rank in value.items()
+            ]
+    return {
+        "version": raw.get("version", 1),
+        "default_rank": raw.get("default_rank", 20),
+        "roles": roles,
+    }
+
+
 def _load_matrix_raw(state_dir: Path) -> dict[str, Any]:
     """Read ``model_role_matrix.json`` and return the parsed dict.
 
-    Returns ``{"version": 1, "default_rank": 20, "roles": {}}`` when the file
-    is missing or unreadable.
+    Flat-format matrices are normalized to the full schema so seeding never
+    corrupts them. Returns an empty full-schema matrix when the file is
+    missing or unreadable.
     """
     matrix_path = state_dir / _MATRIX_FILENAME
     if not matrix_path.exists():
         return {"version": 1, "default_rank": 20, "roles": {role: [] for role in _ROLES}}
 
     try:
-        return json.loads(matrix_path.read_text())  # type: ignore[no-any-return]
+        return _normalize_matrix(json.loads(matrix_path.read_text()))
     except (json.JSONDecodeError, OSError) as exc:
         logger.warning("matrix_load_failed", path=str(matrix_path), error=str(exc))
         return {"version": 1, "default_rank": 20, "roles": {role: [] for role in _ROLES}}

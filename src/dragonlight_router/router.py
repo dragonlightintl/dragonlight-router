@@ -50,7 +50,7 @@ from dragonlight_router.health.check_loop import HealthCheckLoop
 from dragonlight_router.health.tracker import HealthTracker
 from dragonlight_router.rate.limiter import RateLimiter
 from dragonlight_router.result import Ok, Result
-from dragonlight_router.roles.auto_populate import _should_exclude
+from dragonlight_router.roles.auto_populate import classify_modalities
 from dragonlight_router.roles.matrix import _DEFAULT_RANK, RoleMatrix
 from dragonlight_router.selection.feedback import FeedbackStore
 from dragonlight_router.selection.interleave import interleave_providers
@@ -83,12 +83,14 @@ class RouterEngine:
     # Model name patterns for backends that do NOT support tool use (function calling).
     # Matched case-insensitively against the full model_id. If any pattern appears
     # as a substring, the backend is registered with supports_tool_use=False.
-    _NON_TOOL_CAPABLE_PATTERNS: frozenset[str] = frozenset({
-        "dracarys",
-        "mixtral-8x7b",
-        "mistral-7b",
-        "mistral-nemo-minitron",
-    })
+    _NON_TOOL_CAPABLE_PATTERNS: frozenset[str] = frozenset(
+        {
+            "dracarys",
+            "mixtral-8x7b",
+            "mistral-7b",
+            "mistral-nemo-minitron",
+        }
+    )
 
     # Maps config provider names to adapter factory keys.
     # Config uses descriptive names (nvidia_nim, gemini, ollama);
@@ -411,7 +413,13 @@ class RouterEngine:
         """
         backends_dict = {}
         states_dict = {}
+        # Probe text-capable backends only: media/embedding backends more
+        # than double the probe volume (gemini alone would take ~110
+        # probes/min against a 10-40 rpm budget) and get their health
+        # signal from live dispatch outcomes instead.
         for name, backend, state in self._registry.all_backends():
+            if "text" not in backend.config.capabilities.modalities:
+                continue
             backends_dict[name] = backend
             states_dict[name] = state
 
@@ -462,7 +470,10 @@ class RouterEngine:
                 "ibr_degraded_no_classifier",
                 reason="no_classification_role_or_no_available_backend",
                 ibr_enabled=True,
-                impact="IBR will be inactive for all requests until a classification backend is available",
+                impact=(
+                    "IBR will be inactive for all requests"
+                    " until a classification backend is available"
+                ),
             )
 
         logger.info(
@@ -643,10 +654,11 @@ class RouterEngine:
         The union ensures every reachable model gets registered as a
         backend, so the selection pipeline can consider the full catalog.
 
-        Models matching the exclusion rules (media, embedding, guard,
-        research modalities) are never registered: excluding them only at
-        ranking time let catalog-sourced image/tts models slip into tier
-        selection and exhaust dispatch cascades with guaranteed failures.
+        The union registers unfiltered: exclusion at registration is
+        replaced by modality tagging (BackendCapabilities.modalities) plus
+        selection-time matching against DispatchOrder.modalities_required.
+        The text role matrix still excludes non-text models via the
+        lifecycle purge, which is untouched by this path.
         """
         all_model_ids: set[str] = set()
         for _role, entries in self._matrix._matrix.items():
@@ -657,16 +669,8 @@ class RouterEngine:
             for _provider_name, entries in catalog_result.value.items():
                 for entry in entries:
                     all_model_ids.add(entry.model_id)
-        eligible = {m for m in all_model_ids if not _should_exclude(m)}
-        excluded_count = len(all_model_ids) - len(eligible)
-        if excluded_count:
-            logger.info(
-                "registration_excluded_models",
-                excluded=excluded_count,
-                eligible=len(eligible),
-            )
-        assert isinstance(eligible, set), "result must be a set"
-        return eligible
+        assert isinstance(all_model_ids, set), "result must be a set"
+        return all_model_ids
 
     def _resolve_backend_config(
         self,
@@ -707,6 +711,7 @@ class RouterEngine:
                 supports_streaming=True,
                 supports_json_mode=True,
                 supports_system_prompts=True,
+                modalities=classify_modalities(model_id),
             ),
             cost=cost_profile,
             rate_limits=BackendRateLimits(
@@ -832,13 +837,15 @@ class RouterEngine:
         """
         self._matrix.reload_if_changed()
 
-        all_backends = set(self._registry.all_model_ids())
+        # Roles are text roles — image/tts/embedding backends are registered
+        # (reachable via modality-aware dispatch) but must never enter
+        # role-ranked candidate chains for text work.
+        all_backends = set(self._registry.model_ids_with_modality("text"))
         matrix_ranks = dict(self._matrix.get_ranked_models(role))
 
         if all_backends:
             candidates = [
-                (model_id, matrix_ranks.get(model_id, _DEFAULT_RANK))
-                for model_id in all_backends
+                (model_id, matrix_ranks.get(model_id, _DEFAULT_RANK)) for model_id in all_backends
             ]
         else:
             candidates = list(matrix_ranks.items())

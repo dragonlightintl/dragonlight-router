@@ -91,13 +91,22 @@ class BackendStatus(Enum):
 
 @dataclass(frozen=True)
 class BackendCapabilities:
-    """Immutable capability declaration for a backend."""
+    """Immutable capability declaration for a backend.
+
+    ``modalities`` declares the content types this backend can serve
+    (e.g. "text", "image_gen", "vision", "tts", "stt", "embedding").
+    Selection matches DispatchOrder.modalities_required against it, so a
+    text/tool-use order can never be routed to an image model — and an
+    image-generation order can reach image models through the same
+    health/budget/fallback machinery as text traffic.
+    """
 
     max_context_tokens: int
     supports_tool_use: bool
     supports_streaming: bool
     supports_json_mode: bool
     supports_system_prompts: bool
+    modalities: frozenset[str] = frozenset({"text"})
 
 
 @dataclass(frozen=True)
@@ -183,6 +192,11 @@ class DispatchOrder:
     #   "deny": fail immediately if primary candidate fails (no fallback)
     #   "same_tier": only fall back to candidates at the same BackendTier
     fallback_policy: str = "allow"
+    # Modality routing: content types this order requires. Defaults to text
+    # so every existing caller keeps text-only selection; multimodal callers
+    # (image generation, vision analysis, speech) set what they need and the
+    # capability filter routes them to modality-matching backends only.
+    modalities_required: frozenset[str] = frozenset({"text"})
     # Model pinning: when set, bypass cascade and dispatch directly to
     # this backend.  Value is the backend name as registered in
     # BackendRegistry (e.g. "anthropic/claude-sonnet-4-20250514").

@@ -68,6 +68,18 @@ class BackendRegistry:
         """Return all registered model IDs."""
         return list(self._backends.keys())
 
+    def model_ids_with_modality(self, modality: str) -> list[str]:
+        """Return registered model IDs whose capabilities include *modality*.
+
+        Role-based selection (text roles like "coding") must draw from
+        text-capable backends only — the registry itself now holds every
+        modality, so callers pick their slice here.
+        """
+        return [
+            name for name, backend in self._backends.items()
+            if modality in backend.config.capabilities.modalities
+        ]
+
     def get_by_tier(self, tier: BackendTier) -> list[BackendConfig]:
         """Get all backends matching the specified tier.
 

@@ -422,6 +422,11 @@ def _filter_by_capabilities(
 
     _log_capability_filter_details(len(candidates), order)
 
+    # Modality matching is UNCONDITIONAL and must run BEFORE the
+    # no-requirements short-circuit below — otherwise a bare text order
+    # (no context/tools/system prompt) would be handed image/audio models.
+    candidates = _filter_by_modalities(candidates, order)
+
     if not _has_any_requirements(order):
         logger.debug("no capability requirements, returning all candidates")
         return candidates
@@ -444,6 +449,31 @@ def _log_capability_filter_details(candidate_count: int, order: DispatchOrder) -
     )
 
 
+def _modalities_satisfied(caps: BackendCapabilities, order: DispatchOrder) -> bool:
+    """Check that the backend serves every modality the order requires."""
+    return order.modalities_required <= caps.modalities
+
+
+def _filter_by_modalities(
+    candidates: list[BackendConfig],
+    order: DispatchOrder,
+) -> list[BackendConfig]:
+    """Drop candidates that lack any modality the order requires.
+
+    Runs unconditionally — modality mismatch disqualifies a backend even
+    when the order carries no other capability requirements.
+    """
+    filtered = [c for c in candidates if _modalities_satisfied(c.capabilities, order)]
+    if len(filtered) != len(candidates):
+        logger.debug(
+            "filtered candidates by modality",
+            modalities_required=sorted(order.modalities_required),
+            original_count=len(candidates),
+            filtered_count=len(filtered),
+        )
+    return filtered
+
+
 def _has_any_requirements(order: DispatchOrder) -> bool:
     """Check if the dispatch order has any capability requirements."""
     return (
@@ -459,6 +489,9 @@ def _meets_requirements(caps: BackendCapabilities, order: DispatchOrder) -> bool
     """Check if a backend's capabilities meet the order's requirements."""
     assert isinstance(caps, BackendCapabilities), "caps must be BackendCapabilities"
     assert isinstance(order, DispatchOrder), "order must be DispatchOrder"
+
+    if not _modalities_satisfied(caps, order):
+        return False
 
     if order.context_tokens > 0 and caps.max_context_tokens < order.context_tokens:
         return False

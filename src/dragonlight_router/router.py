@@ -50,6 +50,7 @@ from dragonlight_router.health.check_loop import HealthCheckLoop
 from dragonlight_router.health.tracker import HealthTracker
 from dragonlight_router.rate.limiter import RateLimiter
 from dragonlight_router.result import Ok, Result
+from dragonlight_router.roles.auto_populate import _should_exclude
 from dragonlight_router.roles.matrix import _DEFAULT_RANK, RoleMatrix
 from dragonlight_router.selection.feedback import FeedbackStore
 from dragonlight_router.selection.interleave import interleave_providers
@@ -641,6 +642,11 @@ class RouterEngine:
         provides the full set of available models from all providers.
         The union ensures every reachable model gets registered as a
         backend, so the selection pipeline can consider the full catalog.
+
+        Models matching the exclusion rules (media, embedding, guard,
+        research modalities) are never registered: excluding them only at
+        ranking time let catalog-sourced image/tts models slip into tier
+        selection and exhaust dispatch cascades with guaranteed failures.
         """
         all_model_ids: set[str] = set()
         for _role, entries in self._matrix._matrix.items():
@@ -651,8 +657,16 @@ class RouterEngine:
             for _provider_name, entries in catalog_result.value.items():
                 for entry in entries:
                     all_model_ids.add(entry.model_id)
-        assert isinstance(all_model_ids, set), "result must be a set"
-        return all_model_ids
+        eligible = {m for m in all_model_ids if not _should_exclude(m)}
+        excluded_count = len(all_model_ids) - len(eligible)
+        if excluded_count:
+            logger.info(
+                "registration_excluded_models",
+                excluded=excluded_count,
+                eligible=len(eligible),
+            )
+        assert isinstance(eligible, set), "result must be a set"
+        return eligible
 
     def _resolve_backend_config(
         self,

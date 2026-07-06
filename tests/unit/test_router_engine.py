@@ -1884,3 +1884,48 @@ class TestAsyncRefreshCatalogUnexpectedType:
 
         # Should complete without exception
         asyncio.run(run_test())
+
+
+class TestRegistrationExcludesModalityMismatches:
+    """Catalog-sourced media models never become registered backends."""
+
+    def test_image_model_in_catalog_not_registered(self, tmp_path):
+        import json
+
+        state_dir = tmp_path / "state"
+        state_dir.mkdir()
+        config = {
+            "state_dir": str(state_dir),
+            "providers": [
+                {
+                    "name": "gemini",
+                    "base_url": "https://generativelanguage.googleapis.com",
+                    "model_prefix": "gemini/",
+                    "env_key": "GEMINI_API_KEY",
+                    "rate_limits": {"rpm": 30},
+                },
+            ],
+        }
+        config_path = tmp_path / "router.yaml"
+        config_path.write_text(yaml.dump(config))
+        (state_dir / "model_role_matrix.json").write_text(json.dumps({
+            "coding": {"gemini/models/gemini-2.5-pro": 80},
+        }))
+
+        from dragonlight_router.catalog.cache import CatalogCache
+        cache = CatalogCache(cache_path=state_dir / "provider_catalog.json", ttl_hours=24)
+        cache.set({
+            "gemini": [
+                CatalogEntry(model_id="gemini/models/gemini-2.5-pro", provider="gemini"),
+                CatalogEntry(model_id="gemini/models/gemini-3-pro-image", provider="gemini"),
+                CatalogEntry(model_id="gemini/models/nano-banana-pro-preview", provider="gemini"),
+                CatalogEntry(model_id="gemini/models/gemini-2.5-pro-preview-tts", provider="gemini"),
+            ],
+        })
+
+        engine = RouterEngine(config_path=config_path)
+        registered = set(engine._registry.all_model_ids())
+        assert "gemini/models/gemini-2.5-pro" in registered
+        assert "gemini/models/gemini-3-pro-image" not in registered
+        assert "gemini/models/nano-banana-pro-preview" not in registered
+        assert "gemini/models/gemini-2.5-pro-preview-tts" not in registered

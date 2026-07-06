@@ -1126,3 +1126,23 @@ class TestRetiredModelFiltering:
 
         assert result.is_ok()
         assert result.value.backend_used == "b2"
+
+
+class TestStatusFromMessage:
+    """Adapter errors carrying the status only in the message still classify."""
+
+    def test_google_style_404_parsed(self):
+        from dragonlight_router.dispatch.cascade import _status_from_message
+        assert _status_from_message(RuntimeError("Google API error 404")) == 404
+
+    def test_colon_style_parsed(self):
+        from dragonlight_router.dispatch.cascade import _status_from_message
+        assert _status_from_message(RuntimeError("upstream status: 429")) == 429
+
+    def test_no_status_returns_none(self):
+        from dragonlight_router.dispatch.cascade import _status_from_message
+        assert _status_from_message(RuntimeError("connection reset")) is None
+
+    def test_unrelated_number_ignored(self):
+        from dragonlight_router.dispatch.cascade import _status_from_message
+        assert _status_from_message(RuntimeError("took 1234 ms")) is None

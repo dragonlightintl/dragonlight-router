@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -27,6 +28,24 @@ from dragonlight_router.health.circuit_breaker import CircuitBreaker, CircuitSta
 
 logger = structlog.get_logger()
 
+_DEFAULT_PROBE_CONCURRENCY = 12
+
+
+def _resolve_probe_concurrency() -> int:
+    """Max concurrent health probes per sweep; env-overridable, always >= 1.
+
+    Set DRAGONLIGHT_HEALTH_PROBE_CONCURRENCY to tune. A malformed or
+    non-positive value falls back to the default rather than failing.
+    """
+    raw = os.environ.get("DRAGONLIGHT_HEALTH_PROBE_CONCURRENCY")
+    if raw is None:
+        return _DEFAULT_PROBE_CONCURRENCY
+    try:
+        value = int(raw)
+    except ValueError:
+        return _DEFAULT_PROBE_CONCURRENCY
+    return value if value >= 1 else _DEFAULT_PROBE_CONCURRENCY
+
 
 @dataclass(frozen=True)
 class HealthCheckConfig:
@@ -34,6 +53,7 @@ class HealthCheckConfig:
 
     interval_s: float = 30.0
     timeout_s: float = 10.0
+    max_concurrent_probes: int = _DEFAULT_PROBE_CONCURRENCY
 
 
 @dataclass(frozen=True)
@@ -85,7 +105,11 @@ class HealthCheckLoop:
         self._backends = backends
         self._states = states
         self._latency_slos = latency_slos
-        self._config = HealthCheckConfig(interval_s=interval_s, timeout_s=timeout_s)
+        self._config = HealthCheckConfig(
+            interval_s=interval_s,
+            timeout_s=timeout_s,
+            max_concurrent_probes=_resolve_probe_concurrency(),
+        )
         self._interval = interval_s
         self._timeout = timeout_s
         self._task: asyncio.Task[None] | None = None
@@ -147,12 +171,26 @@ class HealthCheckLoop:
             )
 
     async def _probe_all_backends(self) -> None:
-        """Probe all backends and update their state."""
-        tasks = []
-        for name, backend in self._backends.items():
-            task = asyncio.create_task(self._probe_backend(name, backend))
-            tasks.append(task)
+        """Probe all backends under a concurrency cap and update their state.
 
+        An unbounded sweep creates one task per backend and awaits them all
+        at once. With a large fleet (hundreds of backends) that is a single
+        simultaneous outbound burst every cycle, saturating the shared HTTP
+        client and event loop — it was observed timing out live dispatch
+        requests whose agent session overlapped a sweep window. The
+        semaphore bounds instantaneous probe load so background health
+        checks never starve foreground traffic.
+        """
+        semaphore = asyncio.Semaphore(self._config.max_concurrent_probes)
+
+        async def _bounded_probe(name: str, backend: GenerativeBackend) -> None:
+            async with semaphore:
+                await self._probe_backend(name, backend)
+
+        tasks = [
+            asyncio.create_task(_bounded_probe(name, backend))
+            for name, backend in self._backends.items()
+        ]
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
 

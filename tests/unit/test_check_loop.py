@@ -426,5 +426,66 @@ async def test_probe_skipped_when_key_invalid(
     assert state.consecutive_errors == initial_errors
 
 
+@pytest.mark.asyncio
+async def test_probe_sweep_bounds_concurrency(monkeypatch):
+    """[TM-008] A sweep of a large fleet never exceeds the probe concurrency cap.
+
+    Regression: an unbounded sweep fired one simultaneous probe per backend,
+    saturating the shared HTTP client and timing out live dispatch traffic.
+    """
+    monkeypatch.setenv("DRAGONLIGHT_HEALTH_PROBE_CONCURRENCY", "5")
+
+    live = 0
+    peak = 0
+
+    async def slow_health_check():
+        nonlocal live, peak
+        live += 1
+        peak = max(peak, live)
+        await asyncio.sleep(0.01)
+        live -= 1
+        return True
+
+    backends = {}
+    states = {}
+    slos = {}
+    for i in range(40):
+        name = f"backend{i}"
+        b = MagicMock(spec=GenerativeBackend)
+        b.health_check = AsyncMock(side_effect=slow_health_check)
+        b.status = BackendStatus.AVAILABLE
+        backends[name] = b
+        states[name] = BackendState()
+        slos[name] = LatencySLO(latency_ms=50.0)
+
+    loop = HealthCheckLoop(
+        backends=backends, states=states, latency_slos=slos,
+        interval_s=0.1, timeout_s=1.0,
+    )
+    assert loop._config.max_concurrent_probes == 5
+    await loop._probe_all_backends()
+
+    assert peak <= 5, f"probe concurrency {peak} exceeded cap of 5"
+    for b in backends.values():
+        b.health_check.assert_awaited_once()
+
+
+def test_probe_concurrency_env_override_malformed(monkeypatch):
+    """A malformed concurrency env value falls back to the default, not a crash."""
+    from src.dragonlight_router.health.check_loop import (
+        _DEFAULT_PROBE_CONCURRENCY,
+        _resolve_probe_concurrency,
+    )
+
+    monkeypatch.delenv("DRAGONLIGHT_HEALTH_PROBE_CONCURRENCY", raising=False)
+    assert _resolve_probe_concurrency() == _DEFAULT_PROBE_CONCURRENCY
+    monkeypatch.setenv("DRAGONLIGHT_HEALTH_PROBE_CONCURRENCY", "not-a-number")
+    assert _resolve_probe_concurrency() == _DEFAULT_PROBE_CONCURRENCY
+    monkeypatch.setenv("DRAGONLIGHT_HEALTH_PROBE_CONCURRENCY", "0")
+    assert _resolve_probe_concurrency() == _DEFAULT_PROBE_CONCURRENCY
+    monkeypatch.setenv("DRAGONLIGHT_HEALTH_PROBE_CONCURRENCY", "8")
+    assert _resolve_probe_concurrency() == 8
+
+
 if __name__ == "__main__":
     pytest.main([__file__])

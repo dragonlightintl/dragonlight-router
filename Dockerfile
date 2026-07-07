@@ -13,7 +13,7 @@
 # =============================================================================
 
 # --- Build stage ---
-FROM python:3.11-slim AS builder
+FROM python:3.13-slim AS builder
 
 WORKDIR /app
 
@@ -27,12 +27,12 @@ RUN pip install --no-cache-dir --require-hashes -r requirements-hashed.txt && \
     pip install --no-cache-dir --no-deps ".[all]"
 
 # --- Runtime stage ---
-FROM python:3.11-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 WORKDIR /app
 
 # Copy installed packages from builder
-COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
+COPY --from=builder /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
 # Copy application code and config

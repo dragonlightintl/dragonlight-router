@@ -31,11 +31,11 @@ class ProviderTrustTier(Enum):
 def filter_by_trust_tier(candidates: list[TrustTier], required_tier: TrustTier) -> list[TrustTier]:
     """Return candidates allowed for the required trust tier.
 
-    Trust hierarchy:
-        LOCAL trusts all tiers (LOCAL, HAIKU, SONNET, OPUS)
-        HAIKU trusts HAIKU and above (HAIKU, SONNET, OPUS)
-        SONNET trusts SONNET and above (SONNET, OPUS)
-        OPUS trusts only OPUS
+    Trust hierarchy (provider-agnostic capability tiers):
+        LOCAL trusts all tiers (LOCAL, SIMPLE, MODERATE, COMPLEX)
+        SIMPLE trusts SIMPLE and above (SIMPLE, MODERATE, COMPLEX)
+        MODERATE trusts MODERATE and above (MODERATE, COMPLEX)
+        COMPLEX trusts only COMPLEX
 
     Args:
         candidates: List of trust tier candidates to filter.

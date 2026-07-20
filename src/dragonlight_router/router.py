@@ -639,7 +639,21 @@ class RouterEngine:
         if any(kw in lower for kw in ("codestral", "coder", "instruct")):
             tier = BackendTier.MODERATE
 
-        # Check COMPLEX keywords — highest priority, overrides all below
+        # COMPLEX by parameter count: any "<N>b" >= 50 (billion params) marks a
+        # frontier-scale model. Handles MoE names carrying both a total and an
+        # active count (e.g. "397b-a17b", "550b-a55b") — the larger wins. This
+        # is what a keyword whitelist kept missing: nemotron-3-ultra-550b and
+        # llama-nemotron-ultra-253b were tiered SIMPLE, nemotron-4-340b and
+        # mistral-large-3-675b only MODERATE, so a refactoring request (MODERATE
+        # floor) either excluded or under-weighted them. 70b stays COMPLEX;
+        # a 32b coder stays MODERATE (its keyword wins, size is under 50).
+        import re
+        param_counts = [int(n) for n in re.findall(r"(\d+)b\b", lower)]
+        if param_counts and max(param_counts) >= 50:
+            tier = BackendTier.COMPLEX
+
+        # Check COMPLEX keywords — for strong models whose names carry no size
+        # (e.g. deepseek-v4-pro, kimi). Highest-tier-wins, overrides all below.
         complex_kws = ("70b", "405b", "pro", "v4", "kimi", "qwen3.5", "deepseek-r1")
         if any(kw in lower for kw in complex_kws):
             tier = BackendTier.COMPLEX

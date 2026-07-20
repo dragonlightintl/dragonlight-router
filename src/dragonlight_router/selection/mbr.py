@@ -63,8 +63,11 @@ _INTENT_TIER_FLOOR: dict[str, BackendTier] = {
     "code_generation": BackendTier.SIMPLE,
     "implementation": BackendTier.SIMPLE,
     "coherence_merge": BackendTier.MODERATE,
-    "refactoring": BackendTier.MODERATE,
-    "migration": BackendTier.MODERATE,
+    # Refactoring and migration rewrite existing behavior under strict
+    # preservation — top-tier reasoning, not moderate. A dense cc240 function
+    # needs the strongest models available, so floor them at COMPLEX.
+    "refactoring": BackendTier.COMPLEX,
+    "migration": BackendTier.COMPLEX,
     "api_design": BackendTier.MODERATE,
     # Low-stakes tasks — fast model is fine
     "test_generation": BackendTier.SIMPLE,

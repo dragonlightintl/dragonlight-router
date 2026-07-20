@@ -8,17 +8,22 @@ from __future__ import annotations
 
 from dragonlight_router.core.types import BackendTier, ComplexityEstimate, DispatchOrder
 
-# Intent categories that require OPUS-tier reasoning
-_OPUS_INTENTS = frozenset(
+# Intent categories that require the top capability tier (COMPLEX). Names are
+# provider-agnostic — the tier is a capability level, not an Anthropic model.
+# Large refactors and migrations belong here: rewriting a dense function while
+# preserving behavior is top-tier reasoning, not a moderate task.
+_COMPLEX_INTENTS = frozenset(
     {
         "session_lifecycle",
         "strategic_planning",
         "complex_reasoning",
+        "refactoring",
+        "migration",
     }
 )
 
-# Intent categories that require at least SONNET-tier
-_SONNET_INTENTS = frozenset(
+# Intent categories that require at least the MODERATE tier.
+_MODERATE_INTENTS = frozenset(
     {
         "engineering_build",
         "code_review",
@@ -46,12 +51,12 @@ def estimate_complexity(order: DispatchOrder) -> ComplexityEstimate:
 
     signals: list[str] = []
 
-    # Check OPUS-gate first (early return for highest tier)
-    if order.intent_category in _OPUS_INTENTS:
-        signals.append(f"intent_category={order.intent_category} requires OPUS")
+    # Check the top-tier gate first (early return for the highest tier)
+    if order.intent_category in _COMPLEX_INTENTS:
+        signals.append(f"intent_category={order.intent_category} requires COMPLEX tier")
         return _build_estimate(BackendTier.COMPLEX, 0.9, signals)
 
-    tier, confidence = _evaluate_sonnet_gates(order, signals)
+    tier, confidence = _evaluate_moderate_gates(order, signals)
     tier, confidence = _evaluate_message_characteristics(order, tier, confidence, signals)
 
     assert len(signals) > 0, "signal evaluation must produce at least one signal"
@@ -59,31 +64,31 @@ def estimate_complexity(order: DispatchOrder) -> ComplexityEstimate:
     return _build_estimate(tier, confidence, signals)
 
 
-def _evaluate_sonnet_gates(
+def _evaluate_moderate_gates(
     order: DispatchOrder,
     signals: list[str],
 ) -> tuple[BackendTier, float]:
-    """Check SONNET-tier gates: intent category, tool use, large context."""
+    """Check MODERATE-tier gates: intent category, tool use, large context."""
     assert isinstance(signals, list), "signals must be a list"
     assert isinstance(order, DispatchOrder), "order must be a DispatchOrder"
 
     tier = BackendTier.LOCAL
     confidence = 0.8
 
-    if order.intent_category in _SONNET_INTENTS:
-        signals.append(f"intent_category={order.intent_category} requires SONNET")
+    if order.intent_category in _MODERATE_INTENTS:
+        signals.append(f"intent_category={order.intent_category} requires MODERATE tier")
         tier = BackendTier.MODERATE
         confidence = 0.85
 
     if order.requires_tool_use:
-        signals.append("requires_tool_use -> SONNET minimum")
-        if tier.value in ("local", "haiku"):
+        signals.append("requires_tool_use -> MODERATE minimum")
+        if tier.value in ("local", "simple"):
             tier = BackendTier.MODERATE
             confidence = 0.85
 
     if order.requires_long_context or order.context_tokens >= _LARGE_CONTEXT_THRESHOLD:
-        signals.append(f"large_context ({order.context_tokens} tokens) -> SONNET minimum")
-        if tier.value in ("local", "haiku"):
+        signals.append(f"large_context ({order.context_tokens} tokens) -> MODERATE minimum")
+        if tier.value in ("local", "simple"):
             tier = BackendTier.MODERATE
             confidence = 0.8
 
@@ -96,7 +101,7 @@ def _evaluate_message_characteristics(
     confidence: float,
     signals: list[str],
 ) -> tuple[BackendTier, float]:
-    """If still LOCAL, check message length and context size for HAIKU upgrade."""
+    """If still LOCAL, check message length and context size for SIMPLE upgrade."""
     assert isinstance(tier, BackendTier), "tier must be a BackendTier"
     assert 0.0 <= confidence <= 1.0, "confidence must be in [0.0, 1.0]"
 
@@ -109,9 +114,9 @@ def _evaluate_message_characteristics(
         return tier, confidence
 
     if order.context_tokens >= _MEDIUM_CONTEXT_THRESHOLD:
-        signals.append(f"medium_context ({order.context_tokens} tokens) -> HAIKU")
+        signals.append(f"medium_context ({order.context_tokens} tokens) -> SIMPLE")
     else:
-        signals.append(f"moderate_message ({msg_len} chars) -> HAIKU")
+        signals.append(f"moderate_message ({msg_len} chars) -> SIMPLE")
 
     return BackendTier.SIMPLE, 0.7
 

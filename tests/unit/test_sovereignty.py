@@ -65,13 +65,13 @@ class TestDataSovereigntyEnum:
 class TestProviderClassification:
     def test_sovereign_eligible_providers(self) -> None:
         """[SOV-001 AC-2] Sovereign-eligible providers are correctly classified."""
-        sovereign_providers = ["nvidia", "groq", "together", "cerebras", "mistral", "local"]
+        sovereign_providers = ["groq", "together", "cerebras", "mistral", "local"]
         for provider in sovereign_providers:
             assert is_sovereign_eligible(provider), f"{provider} should be sovereign-eligible"
 
     def test_non_sovereign_providers(self) -> None:
         """[SOV-001 AC-2] Non-sovereign providers are correctly classified."""
-        non_sovereign = ["anthropic", "openai", "google", "cohere", "openrouter"]
+        non_sovereign = ["nvidia", "anthropic", "openai", "google", "cohere", "openrouter"]
         for provider in non_sovereign:
             assert not is_sovereign_eligible(provider), f"{provider} should NOT be sovereign-eligible"
 
@@ -139,11 +139,11 @@ class TestFilterBySovereignty:
         assert "openrouter" not in result_providers
 
     def test_sovereign_keeps_eligible_providers(self) -> None:
-        """[SOV-001 AC-5] SOVEREIGN keeps nvidia, groq, together, cerebras, mistral, local."""
+        """[SOV-001 AC-5] SOVEREIGN keeps groq, together, cerebras, mistral, local."""
         candidates = self._all_provider_candidates()
         result = filter_by_sovereignty(candidates, DataSovereignty.SOVEREIGN)
         result_providers = {c.provider for c in result}
-        assert result_providers == {"nvidia", "groq", "together", "cerebras", "mistral", "local"}
+        assert result_providers == {"groq", "together", "cerebras", "mistral", "local"}
 
     def test_air_gapped_only_local(self) -> None:
         """[SOV-001 AC-6] AIR_GAPPED only allows local/self-hosted providers."""

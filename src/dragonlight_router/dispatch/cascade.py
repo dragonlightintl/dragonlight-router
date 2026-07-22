@@ -25,6 +25,7 @@ from dragonlight_router.core.types import (
     BackendCostProfile,
     BackendStatus,
     BackendTier,
+    DataSovereignty,
     DispatchFailure,
     DispatchOrder,
     EngineResponse,
@@ -53,6 +54,7 @@ from dragonlight_router.selection.mbr import (
     MBRNoCandidatesError,
     filter_by_capabilities,
 )
+from dragonlight_router.selection.sovereignty import filter_by_sovereignty
 from dragonlight_router.selection.feedback import FeedbackStore
 from dragonlight_router.selection.scoring import (
     ScoringWeightsConfig,
@@ -585,7 +587,7 @@ async def _run_cascade(
     order: DispatchOrder,
     ctx: DispatchContext,
 ) -> Result[list[ScoredCandidate], Exception]:
-    """Run MBR -> trust floor -> cost ceiling -> IBR -> CBR -> LBR cascade and return the full ranked list.
+    """Run sovereignty -> MBR -> trust floor -> cost ceiling -> IBR -> CBR -> LBR cascade and return the full ranked list.
 
     Unlike route(), this returns ALL surviving candidates so dispatch() can
     implement fallback across the ranked list.
@@ -597,17 +599,34 @@ async def _run_cascade(
         "running cascade pipeline",
         intent_category=order.intent_category,
         context_tokens=order.context_tokens,
+        data_sovereignty=order.data_sovereignty.value,
     )
 
     mbr_result = _run_mbr_stage(order, ctx)
     if isinstance(mbr_result, Err):
         return mbr_result
 
+    candidates_after_mbr = mbr_result.value
+
+    # SOV-001: Sovereignty filter — applied immediately after MBR to remove
+    # ineligible providers before any scoring or context construction.
+    if order.data_sovereignty != DataSovereignty.STANDARD:
+        candidates_after_mbr = filter_by_sovereignty(
+            candidates_after_mbr, order.data_sovereignty,
+        )
+        if not candidates_after_mbr:
+            return Err(
+                MBRNoCandidatesError(
+                    f"No candidates remain after sovereignty filtering "
+                    f"(level={order.data_sovereignty.value})"
+                )
+            )
+
     # Filter out models retired by the health tracker (404/403 at inference).
     # MBR checks registry state but not the health tracker's retirement list,
     # so retired models can slip through MBR on subsequent dispatches.
     non_retired = [
-        c for c in mbr_result.value if not ctx.health_tracker.is_retired(c.name)
+        c for c in candidates_after_mbr if not ctx.health_tracker.is_retired(c.name)
     ]
     if not non_retired:
         return Err(
@@ -615,15 +634,27 @@ async def _run_cascade(
         )
     logger.debug(
         "retired_model_filter",
-        before=len(mbr_result.value),
+        before=len(candidates_after_mbr),
         after=len(non_retired),
-        retired=[c.name for c in mbr_result.value if ctx.health_tracker.is_retired(c.name)],
+        retired=[c.name for c in candidates_after_mbr if ctx.health_tracker.is_retired(c.name)],
     )
+
+    # SOV-002: Force UNTRUSTED trust tier for sovereign/air-gapped dispatch.
+    # Strips all system context — sends only task content to the provider.
+    effective_trust_tier = order.context_trust_tier
+    if order.data_sovereignty != DataSovereignty.STANDARD:
+        effective_trust_tier = "untrusted"
+        logger.debug(
+            "sovereignty_trust_tier_forced",
+            original_tier=order.context_trust_tier,
+            forced_tier="untrusted",
+            sovereignty_level=order.data_sovereignty.value,
+        )
 
     # HAZ-001: Enforce caller-specified trust floor before cost/rate scoring
     trust_filtered = _filter_by_trust_floor(
         non_retired,
-        order.context_trust_tier,
+        effective_trust_tier,
     )
     if not trust_filtered:
         return Err(
@@ -851,6 +882,10 @@ async def _try_adapter_dispatch(
     )
 
     provider_trust = _tier_to_provider_trust(backend_config.tier)
+    # SOV-003: Force UNTRUSTED context filtering for sovereign dispatch —
+    # strip all system context, send only task content.
+    if order.data_sovereignty != DataSovereignty.STANDARD:
+        provider_trust = ProviderTrustTier.UNTRUSTED
     filtered_context = filter_context_for_provider(base_context, provider_trust)
     messages = _resolve_messages(order, filtered_context)
 
@@ -1416,6 +1451,9 @@ async def _try_streaming_dispatch(
         f"Fresh adapter must start AVAILABLE, got {adapter.status}"
     )
     provider_trust = _tier_to_provider_trust(backend_config.tier)
+    # SOV-003: Force UNTRUSTED context filtering for sovereign dispatch
+    if order.data_sovereignty != DataSovereignty.STANDARD:
+        provider_trust = ProviderTrustTier.UNTRUSTED
     filtered_context = filter_context_for_provider(base_context, provider_trust)
     messages = _resolve_messages(order, filtered_context)
 

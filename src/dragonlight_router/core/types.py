@@ -65,6 +65,18 @@ Result = Ok[T] | Err[E]
 
 
 @unique
+class DataSovereignty(Enum):
+    """Data sovereignty levels for routing sensitive IP.
+
+    Controls which providers are eligible based on their data training policies.
+    """
+
+    STANDARD = "standard"
+    SOVEREIGN = "sovereign"
+    AIR_GAPPED = "air_gapped"
+
+
+@unique
 class BackendTier(Enum):
     """Capability tiers — abstract, not provider-specific."""
 
@@ -216,6 +228,11 @@ class DispatchOrder:
     # continue to the next candidate in the fallback chain. Set to 0 to
     # disable the check. Only applies to non-streaming dispatch.
     min_output_tokens: int = 50
+    # Data sovereignty: controls which providers are eligible based on
+    # their data training policies. STANDARD = all providers, SOVEREIGN =
+    # only no-training-on-API-data providers with open-source models,
+    # AIR_GAPPED = only local/self-hosted providers.
+    data_sovereignty: DataSovereignty = DataSovereignty.STANDARD
 
 
 # ---------------------------------------------------------------------------

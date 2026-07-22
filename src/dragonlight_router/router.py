@@ -35,6 +35,7 @@ from dragonlight_router.core.types import (
     BackendStatus,
     BackendTier,
     ClassifiedIntent,
+    DataSovereignty,
     DispatchOrder,
     EngineResponse,
     LatencySLO,
@@ -57,6 +58,7 @@ from dragonlight_router.selection.interleave import interleave_providers
 from dragonlight_router.selection.scoring import (
     compute_composite_score,
 )
+from dragonlight_router.selection.sovereignty import filter_by_sovereignty
 from dragonlight_router.selection.spectrograph import SpectrographProfileLoader
 
 logger = structlog.get_logger()
@@ -1039,6 +1041,7 @@ class RouterEngine:
         requires_tool_use: bool = True,
         context_tokens: int = 0,
         exclude_models: list[str] | None = None,
+        data_sovereignty: DataSovereignty = DataSovereignty.STANDARD,
     ) -> list[ModelCandidate]:
         """Select ranked model candidates for a factory task.
 
@@ -1053,6 +1056,8 @@ class RouterEngine:
             requires_tool_use: Whether the task needs function calling.
             context_tokens: Estimated input token count.
             exclude_models: Model IDs to skip (e.g. already-failed models).
+            data_sovereignty: Sovereignty level for provider filtering. SOVEREIGN
+                restricts to no-training providers; AIR_GAPPED restricts to local only.
 
         Returns:
             Ordered list of ModelCandidate with connection config for each.
@@ -1062,6 +1067,9 @@ class RouterEngine:
         )
         assert complexity in ("trivial", "standard", "complex", "formal"), (
             f"complexity must be one of trivial/standard/complex/formal, got {complexity}"
+        )
+        assert isinstance(data_sovereignty, DataSovereignty), (
+            "data_sovereignty must be a DataSovereignty enum value"
         )
 
         # Map intent_category to a role for the existing matrix lookup.
@@ -1090,6 +1098,21 @@ class RouterEngine:
             excluded |= non_tool
 
         filtered_ids = [m for m in ranked_ids if m not in excluded]
+
+        # SOV-004: Apply sovereignty filtering before building candidates.
+        # Uses BackendConfig objects from the registry for provider-aware filtering.
+        if data_sovereignty != DataSovereignty.STANDARD:
+            sovereign_ids: list[str] = []
+            for model_id in filtered_ids:
+                backend, _state = self._registry.get(model_id)
+                if backend is not None:
+                    config = backend.config
+                    sovereign_check = filter_by_sovereignty(
+                        [config], data_sovereignty,
+                    )
+                    if sovereign_check:
+                        sovereign_ids.append(model_id)
+            filtered_ids = sovereign_ids
 
         # Build ModelCandidate objects with connection config from provider configs
         candidates: list[ModelCandidate] = []

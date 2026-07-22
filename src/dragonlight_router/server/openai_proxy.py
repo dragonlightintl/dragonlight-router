@@ -20,6 +20,7 @@ from starlette.responses import JSONResponse, StreamingResponse
 from dragonlight_router import __version__
 from dragonlight_router.core.types import (
     BudgetExhaustedError,
+    DataSovereignty,
     DispatchFailure,
     DispatchOrder,
     EngineResponse,
@@ -153,6 +154,17 @@ def openai_request_to_dispatch_order(
 
     fallback_policy = headers.get("x-dragonlight-fallback-policy", "allow")
 
+    sovereignty_raw = headers.get("x-dragonlight-sovereignty", "standard")
+    try:
+        data_sovereignty = DataSovereignty(sovereignty_raw)
+    except ValueError:
+        logger.warning(
+            "openai_proxy.invalid_sovereignty_header",
+            raw_value=sovereignty_raw,
+            fallback="standard",
+        )
+        data_sovereignty = DataSovereignty.STANDARD
+
     return DispatchOrder(
         intent_category=intent,
         specific_intent=intent,
@@ -167,6 +179,7 @@ def openai_request_to_dispatch_order(
         fallback_policy=fallback_policy,
         modalities_required=_parse_modalities(headers),
         min_output_tokens=0,
+        data_sovereignty=data_sovereignty,
     )
 
 

@@ -23,7 +23,7 @@ logger = structlog.get_logger(__name__)
 PROVIDER_SOVEREIGNTY: types.MappingProxyType[str, bool] = types.MappingProxyType(
     {
         # Sovereign-eligible: explicit no-training policies, open-source models
-        "nvidia": True,
+        "nvidia": False,  # trains on hosted endpoint data by default
         "groq": True,
         "together": True,
         "cerebras": True,

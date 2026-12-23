@@ -276,8 +276,8 @@ class RateLimiter:
         except Exception:
             try:
                 conn.execute("ROLLBACK")
-            except Exception:  # noqa: BLE001
-                pass
+            except Exception as rollback_err:  # noqa: BLE001
+                logger.debug("rate_slot_rollback_failed", error=str(rollback_err))
             raise
         finally:
             conn.close()

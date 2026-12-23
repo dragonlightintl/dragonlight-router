@@ -610,6 +610,12 @@ def _validate_dispatch_request(body: dict[str, Any]) -> str | None:
     if not isinstance(ct, int) or ct < 0:
         return "invalid context_tokens: must be a non-negative integer"
 
+    # min_output_tokens must be a non-negative integer when provided
+    if "min_output_tokens" in body:
+        mot = body["min_output_tokens"]
+        if not isinstance(mot, int) or isinstance(mot, bool) or mot < 0:
+            return "invalid min_output_tokens: must be a non-negative integer"
+
     # HAZ-007: Validate intent_category against allowed set (only when present)
     intent = body.get("intent_category")
     if intent is not None and intent not in _ALLOWED_INTENT_CATEGORIES:
@@ -644,6 +650,7 @@ def _build_dispatch_order(body: dict[str, Any]) -> DispatchOrder:
         context_trust_tier=body.get("context_trust_tier"),
         fallback_policy=body.get("fallback_policy", "allow"),
         model=body.get("model"),
+        min_output_tokens=body.get("min_output_tokens", 50),
     )
 
 

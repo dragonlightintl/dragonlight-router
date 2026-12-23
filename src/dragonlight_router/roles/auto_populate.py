@@ -532,10 +532,10 @@ def auto_populate_matrix(
             curated_not_in_catalog.add(model_id)
         for role in _ROLES:
             if role in role_ranks:
-                entry: dict[str, Any] = {"model_id": model_id, "rank": role_ranks[role]}
+                role_entry: dict[str, Any] = {"model_id": model_id, "rank": role_ranks[role]}
                 if model_id in curated_not_in_catalog:
-                    entry["catalog_status"] = "not_in_catalog"
-                roles_out[role].append(entry)
+                    role_entry["catalog_status"] = "not_in_catalog"
+                roles_out[role].append(role_entry)
 
     if curated_not_in_catalog:
         logger.warning(

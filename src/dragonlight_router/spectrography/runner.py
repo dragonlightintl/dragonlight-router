@@ -397,6 +397,7 @@ async def _evaluate_probe(
         logger.warning(error, model_id=model_id, probe_id=probe.id)
         return _make_error_result(model_id, probe, (is_self_eval, 0.5, error))
 
+    assert scores is not None, "scores must be present when _call_judge_adapter reports no error"
     normalized = _normalize_scores(scores)
     if is_self_eval:
         logger.info("self_evaluation_detected", model_id=model_id, probe_id=probe.id)

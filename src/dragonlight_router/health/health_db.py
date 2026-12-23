@@ -15,6 +15,7 @@ import os
 import sqlite3
 import time
 from pathlib import Path
+from typing import Any
 
 import structlog
 
@@ -314,7 +315,7 @@ class HealthDB:
     # Breaker state operations
     # ------------------------------------------------------------------
 
-    def save_breaker_state(self, model_id: str, state: dict) -> None:
+    def save_breaker_state(self, model_id: str, state: dict[str, Any]) -> None:
         """Persist circuit breaker state for a model."""
         assert isinstance(model_id, str) and model_id, "model_id must be non-empty string"
         assert isinstance(state, dict), "state must be a dict"
@@ -335,7 +336,7 @@ class HealthDB:
         finally:
             conn.close()
 
-    def load_breaker_state(self, model_id: str) -> dict | None:
+    def load_breaker_state(self, model_id: str) -> dict[str, Any] | None:
         """Load circuit breaker state for a model. Returns None if not found."""
         assert isinstance(model_id, str) and model_id, "model_id must be non-empty string"
         conn = self._connect()

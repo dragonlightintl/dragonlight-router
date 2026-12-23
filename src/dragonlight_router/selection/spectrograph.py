@@ -36,8 +36,8 @@ try:
 except ImportError:  # pragma: no cover — parallel-development fallback (IBR-DATA-01)
     from dataclasses import dataclass
 
-    IBR_TASK_TYPES: frozenset[str] = frozenset(
-        {  # type: ignore[no-redef]
+    IBR_TASK_TYPES: frozenset[str] = frozenset(  # type: ignore[no-redef]
+        {
             "generation",
             "analysis",
             "refactoring",
@@ -48,8 +48,8 @@ except ImportError:  # pragma: no cover — parallel-development fallback (IBR-D
             "translation",
         }
     )
-    IBR_DOMAINS: frozenset[str] = frozenset(
-        {  # type: ignore[no-redef]
+    IBR_DOMAINS: frozenset[str] = frozenset(  # type: ignore[no-redef]
+        {
             "code",
             "technical",
             "legal",
@@ -58,8 +58,8 @@ except ImportError:  # pragma: no cover — parallel-development fallback (IBR-D
             "general",
         }
     )
-    IBR_QUALITY_SPEED: frozenset[str] = frozenset(
-        {  # type: ignore[no-redef]
+    IBR_QUALITY_SPEED: frozenset[str] = frozenset(  # type: ignore[no-redef]
+        {
             "quality",
             "balanced",
             "speed",

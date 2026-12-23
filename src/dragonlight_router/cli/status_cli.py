@@ -58,7 +58,9 @@ def _load_json(path: Path) -> dict[str, Any] | None:
         text = path.read_text()
         if not text.strip():
             return None
-        return json.loads(text)
+        data = json.loads(text)
+        assert isinstance(data, dict), f"state file must contain a JSON object: {path}"
+        return data
     except (json.JSONDecodeError, OSError):
         return None
 

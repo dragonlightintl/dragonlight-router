@@ -112,8 +112,8 @@ class OpenAICompatibleBackend(GenerativeBackend):
         max_tokens: int,
         temperature: float,
         stream: bool,
-        tools: list[dict] | None = None,
-        tool_choice: str | dict | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> dict[str, object]:
         """Construct the JSON body for chat completions."""
         assert isinstance(messages, list), "messages must be a list"
@@ -216,8 +216,8 @@ class OpenAICompatibleBackend(GenerativeBackend):
         max_tokens: int,
         temperature: float,
         stream: bool,
-        tools: list[dict] | None = None,
-        tool_choice: str | dict | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> tuple[str, dict[str, str], dict[str, object]]:
         """Validate API key and build (url, headers, payload) for a request."""
         if not self._api_key:
@@ -317,8 +317,8 @@ class OpenAICompatibleBackend(GenerativeBackend):
         *,
         max_tokens: int = 4096,
         temperature: float = 0.7,
-        tools: list[dict] | None = None,
-        tool_choice: str | dict | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: str | dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Generate a non-streaming response with tool-use support.
 

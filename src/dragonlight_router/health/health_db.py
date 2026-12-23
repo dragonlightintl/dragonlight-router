@@ -151,9 +151,7 @@ class HealthDB:
         """Return all retired model_id -> retirement timestamp."""
         conn = self._connect()
         try:
-            rows = conn.execute(
-                "SELECT model_id, retired_at FROM retired_models"
-            ).fetchall()
+            rows = conn.execute("SELECT model_id, retired_at FROM retired_models").fetchall()
             return {row[0]: row[1] for row in rows}
         finally:
             conn.close()

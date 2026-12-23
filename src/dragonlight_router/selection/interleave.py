@@ -135,7 +135,8 @@ def _try_place_best(
 
     counts = Counter(c.provider for c in remaining)
     best_idx, best_candidate = max(
-        placeable, key=lambda pair: counts[pair[1].provider],
+        placeable,
+        key=lambda pair: counts[pair[1].provider],
     )
     result.append(best_candidate)
     remaining.pop(best_idx)

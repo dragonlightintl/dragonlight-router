@@ -459,8 +459,11 @@ async def test_probe_sweep_bounds_concurrency(monkeypatch):
         slos[name] = LatencySLO(latency_ms=50.0)
 
     loop = HealthCheckLoop(
-        backends=backends, states=states, latency_slos=slos,
-        interval_s=0.1, timeout_s=1.0,
+        backends=backends,
+        states=states,
+        latency_slos=slos,
+        interval_s=0.1,
+        timeout_s=1.0,
     )
     assert loop._config.max_concurrent_probes == 5
     await loop._probe_all_backends()

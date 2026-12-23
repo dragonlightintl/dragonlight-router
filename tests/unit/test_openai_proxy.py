@@ -168,9 +168,7 @@ class TestParseModelRouting:
     def test_header_overrides_ignored_for_pinned_model(self):
         """Pinned models bypass intent routing — headers are not applied."""
         headers = {"x-dragonlight-intent": "coding"}
-        pinned, intent, _, _ = parse_model_routing(
-            "nvidia_nim/deepseek-v4-pro", headers
-        )
+        pinned, intent, _, _ = parse_model_routing("nvidia_nim/deepseek-v4-pro", headers)
         assert pinned == "nvidia_nim/deepseek-v4-pro"
         assert intent == "general"
 
@@ -261,21 +259,15 @@ class TestOpenaiRequestToDispatchOrder:
 
     def test_context_tokens_minimum_is_one(self):
         """Even a near-empty message list produces at least 1 context token."""
-        body = _minimal_openai_body(
-            messages=[{"role": "user", "content": ""}]
-        )
+        body = _minimal_openai_body(messages=[{"role": "user", "content": ""}])
         order = openai_request_to_dispatch_order(body, {})
         assert order.context_tokens >= 1
 
     def test_context_tokens_scales_with_content(self):
         """Longer messages produce proportionally more context tokens."""
-        short_body = _minimal_openai_body(
-            messages=[{"role": "user", "content": "Hi"}]
-        )
+        short_body = _minimal_openai_body(messages=[{"role": "user", "content": "Hi"}])
         long_content = "x" * 4000
-        long_body = _minimal_openai_body(
-            messages=[{"role": "user", "content": long_content}]
-        )
+        long_body = _minimal_openai_body(messages=[{"role": "user", "content": long_content}])
         short_order = openai_request_to_dispatch_order(short_body, {})
         long_order = openai_request_to_dispatch_order(long_body, {})
         assert long_order.context_tokens > short_order.context_tokens
@@ -343,9 +335,7 @@ class TestOpenaiRequestToDispatchOrder:
 
     def test_no_system_message_produces_empty_system_prompt(self):
         """When there is no system message, system_prompt is empty."""
-        body = _minimal_openai_body(
-            messages=[{"role": "user", "content": "Hello"}]
-        )
+        body = _minimal_openai_body(messages=[{"role": "user", "content": "Hello"}])
         order = openai_request_to_dispatch_order(body, {})
         assert order.system_prompt == ""
 

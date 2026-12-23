@@ -245,19 +245,21 @@ class SpectrographyStore:
         rows = []
         for r in results:
             judge_json = json.dumps(r.judge_scores) if r.judge_scores is not None else None
-            rows.append((
-                run_id,
-                r.model_id,
-                r.probe_id,
-                r.task_type,
-                r.domain,
-                r.quality_speed,
-                r.normalized_score,
-                judge_json,
-                1 if r.is_self_eval else 0,
-                r.error,
-                now,
-            ))
+            rows.append(
+                (
+                    run_id,
+                    r.model_id,
+                    r.probe_id,
+                    r.task_type,
+                    r.domain,
+                    r.quality_speed,
+                    r.normalized_score,
+                    judge_json,
+                    1 if r.is_self_eval else 0,
+                    r.error,
+                    now,
+                )
+            )
 
         self.conn.executemany(
             """INSERT INTO spectrography_probe_results
@@ -288,20 +290,44 @@ class SpectrographyStore:
         rows: list[tuple[str, str, str, float, float, int, str, str]] = []
 
         for key, fs in profile.task_scores.items():
-            rows.append((
-                profile.model_id, "task", key,
-                fs.score, fs.confidence, fs.sample_count, run_id, now,
-            ))
+            rows.append(
+                (
+                    profile.model_id,
+                    "task",
+                    key,
+                    fs.score,
+                    fs.confidence,
+                    fs.sample_count,
+                    run_id,
+                    now,
+                )
+            )
         for key, fs in profile.domain_scores.items():
-            rows.append((
-                profile.model_id, "domain", key,
-                fs.score, fs.confidence, fs.sample_count, run_id, now,
-            ))
+            rows.append(
+                (
+                    profile.model_id,
+                    "domain",
+                    key,
+                    fs.score,
+                    fs.confidence,
+                    fs.sample_count,
+                    run_id,
+                    now,
+                )
+            )
         for key, fs in profile.qs_scores.items():
-            rows.append((
-                profile.model_id, "qs", key,
-                fs.score, fs.confidence, fs.sample_count, run_id, now,
-            ))
+            rows.append(
+                (
+                    profile.model_id,
+                    "qs",
+                    key,
+                    fs.score,
+                    fs.confidence,
+                    fs.sample_count,
+                    run_id,
+                    now,
+                )
+            )
 
         self.conn.executemany(
             """INSERT OR REPLACE INTO spectrography_profiles
@@ -326,20 +352,44 @@ class SpectrographyStore:
 
         for profile in profiles.values():
             for key, fs in profile.task_scores.items():
-                rows.append((
-                    profile.model_id, "task", key,
-                    fs.score, fs.confidence, fs.sample_count, run_id, now,
-                ))
+                rows.append(
+                    (
+                        profile.model_id,
+                        "task",
+                        key,
+                        fs.score,
+                        fs.confidence,
+                        fs.sample_count,
+                        run_id,
+                        now,
+                    )
+                )
             for key, fs in profile.domain_scores.items():
-                rows.append((
-                    profile.model_id, "domain", key,
-                    fs.score, fs.confidence, fs.sample_count, run_id, now,
-                ))
+                rows.append(
+                    (
+                        profile.model_id,
+                        "domain",
+                        key,
+                        fs.score,
+                        fs.confidence,
+                        fs.sample_count,
+                        run_id,
+                        now,
+                    )
+                )
             for key, fs in profile.qs_scores.items():
-                rows.append((
-                    profile.model_id, "qs", key,
-                    fs.score, fs.confidence, fs.sample_count, run_id, now,
-                ))
+                rows.append(
+                    (
+                        profile.model_id,
+                        "qs",
+                        key,
+                        fs.score,
+                        fs.confidence,
+                        fs.sample_count,
+                        run_id,
+                        now,
+                    )
+                )
 
         self.conn.executemany(
             """INSERT OR REPLACE INTO spectrography_profiles

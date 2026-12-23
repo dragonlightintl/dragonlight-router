@@ -129,7 +129,7 @@ def _store_results_to_sqlite(output_dir: Path, db_path: Path) -> None:
         # Store profiles
         profiles_raw = report.get("profiles", {})
         if profiles_raw:
-            from dragonlight_router.core.types import ModelSpectrographProfile, SpectrographScore
+            from dragonlight_router.core.types import ModelSpectrographProfile
 
             profiles = {}
             for mid, pdata in profiles_raw.items():
@@ -378,8 +378,14 @@ def _build_parser() -> argparse.ArgumentParser:
     probe_parser.add_argument(
         "--probes",
         nargs="*",
-        choices=["style", "edge_case", "reasoning_depth", "domain_cross",
-                 "instruction_following", "speed_quality"],
+        choices=[
+            "style",
+            "edge_case",
+            "reasoning_depth",
+            "domain_cross",
+            "instruction_following",
+            "speed_quality",
+        ],
         help="Probe axes to run (default: all)",
     )
     probe_parser.add_argument(

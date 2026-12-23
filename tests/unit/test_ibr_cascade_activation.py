@@ -19,7 +19,6 @@ from dragonlight_router.core.types import (
 )
 from dragonlight_router.selection.mbr import _INTENT_TIER_FLOOR
 from dragonlight_router.selection.scoring import (
-    ScoringWeightsConfig,
     _HIGH_STAKES_INTENTS,
     _HIGH_STAKES_WEIGHTS,
     _LOW_STAKES_INTENTS,
@@ -27,6 +26,7 @@ from dragonlight_router.selection.scoring import (
     _MID_STAKES_INTENTS,
     _MID_STAKES_WEIGHTS,
     _STAKES_TO_WEIGHTS,
+    ScoringWeightsConfig,
     classify_request_stakes,
     intent_weights_for_category,
 )
@@ -495,9 +495,15 @@ class TestIBRFeedbackMerge:
                 model_id="test-model",
                 version=1,
                 updated_at="2026-01-01T00:00:00",
-                task_scores={"generation": SpectrographScore(score=0.7, confidence=0.8, sample_count=20)},
-                domain_scores={"code": SpectrographScore(score=0.8, confidence=0.8, sample_count=20)},
-                qs_scores={"quality": SpectrographScore(score=0.9, confidence=0.8, sample_count=20)},
+                task_scores={
+                    "generation": SpectrographScore(score=0.7, confidence=0.8, sample_count=20)
+                },
+                domain_scores={
+                    "code": SpectrographScore(score=0.8, confidence=0.8, sample_count=20)
+                },
+                qs_scores={
+                    "quality": SpectrographScore(score=0.9, confidence=0.8, sample_count=20)
+                },
             )
         }
         mock_loader.profiles = operator_profiles
@@ -509,9 +515,15 @@ class TestIBRFeedbackMerge:
                 model_id="test-model",
                 version=1,
                 updated_at="2026-06-01T00:00:00",
-                task_scores={"generation": SpectrographScore(score=0.9, confidence=0.9, sample_count=50)},
-                domain_scores={"code": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)},
-                qs_scores={"quality": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)},
+                task_scores={
+                    "generation": SpectrographScore(score=0.9, confidence=0.9, sample_count=50)
+                },
+                domain_scores={
+                    "code": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)
+                },
+                qs_scores={
+                    "quality": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)
+                },
             )
         }
         mock_feedback.get_learned_profiles.return_value = learned_profiles
@@ -522,9 +534,15 @@ class TestIBRFeedbackMerge:
                 model_id="test-model",
                 version=1,
                 updated_at="2026-06-01T00:00:00",
-                task_scores={"generation": SpectrographScore(score=0.9, confidence=0.9, sample_count=50)},
-                domain_scores={"code": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)},
-                qs_scores={"quality": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)},
+                task_scores={
+                    "generation": SpectrographScore(score=0.9, confidence=0.9, sample_count=50)
+                },
+                domain_scores={
+                    "code": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)
+                },
+                qs_scores={
+                    "quality": SpectrographScore(score=0.95, confidence=0.9, sample_count=50)
+                },
             )
         }
         mock_loader.get_merged_profiles.return_value = merged
@@ -592,9 +610,15 @@ class TestIBRFeedbackMerge:
                 model_id="test-model",
                 version=1,
                 updated_at="2026-01-01T00:00:00",
-                task_scores={"generation": SpectrographScore(score=0.7, confidence=0.8, sample_count=20)},
-                domain_scores={"code": SpectrographScore(score=0.8, confidence=0.8, sample_count=20)},
-                qs_scores={"quality": SpectrographScore(score=0.9, confidence=0.8, sample_count=20)},
+                task_scores={
+                    "generation": SpectrographScore(score=0.7, confidence=0.8, sample_count=20)
+                },
+                domain_scores={
+                    "code": SpectrographScore(score=0.8, confidence=0.8, sample_count=20)
+                },
+                qs_scores={
+                    "quality": SpectrographScore(score=0.9, confidence=0.8, sample_count=20)
+                },
             )
         }
 
@@ -659,9 +683,15 @@ class TestIBRFeedbackMerge:
                 model_id="test-model",
                 version=1,
                 updated_at="2026-01-01T00:00:00",
-                task_scores={"generation": SpectrographScore(score=0.7, confidence=0.8, sample_count=20)},
-                domain_scores={"code": SpectrographScore(score=0.8, confidence=0.8, sample_count=20)},
-                qs_scores={"quality": SpectrographScore(score=0.9, confidence=0.8, sample_count=20)},
+                task_scores={
+                    "generation": SpectrographScore(score=0.7, confidence=0.8, sample_count=20)
+                },
+                domain_scores={
+                    "code": SpectrographScore(score=0.8, confidence=0.8, sample_count=20)
+                },
+                qs_scores={
+                    "quality": SpectrographScore(score=0.9, confidence=0.8, sample_count=20)
+                },
             )
         }
 

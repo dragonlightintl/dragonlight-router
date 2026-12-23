@@ -143,7 +143,10 @@ class TestFilterByCostCeiling:
     async def test_cascade_returns_err_when_cost_ceiling_removes_all(self, make_backend_config):
         """_run_cascade returns Err when cost ceiling filters all candidates."""
         paid = make_backend_config(
-            name="paid", provider="openrouter", tier=BackendTier.SIMPLE, input_cost=5.0,
+            name="paid",
+            provider="openrouter",
+            tier=BackendTier.SIMPLE,
+            input_cost=5.0,
         )
         config = _make_config_with_ceilings({"openrouter": 0.0})
         order = _make_order()

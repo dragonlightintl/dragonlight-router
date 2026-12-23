@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-import re
 import json
+import re
 import time
 import types
 from collections.abc import AsyncIterator
@@ -48,22 +48,22 @@ from dragonlight_router.selection.context_filter import (
     ProviderTrustTier,
     filter_context_for_provider,
 )
+from dragonlight_router.selection.feedback import FeedbackStore
 from dragonlight_router.selection.ibr import IBRResult, run_ibr_stage
 from dragonlight_router.selection.lbr import filter_by_rate_limit, select_final_candidate
 from dragonlight_router.selection.mbr import (
     MBRNoCandidatesError,
     filter_by_capabilities,
 )
-from dragonlight_router.selection.sovereignty import filter_by_sovereignty
-from dragonlight_router.selection.feedback import FeedbackStore
 from dragonlight_router.selection.scoring import (
-    ScoringWeightsConfig,
     _STAKES_TO_WEIGHTS,
+    ScoringWeightsConfig,
     classify_request_stakes,
     cost_adjusted_weights,
     cost_governor_active,
     intent_weights_for_category,
 )
+from dragonlight_router.selection.sovereignty import filter_by_sovereignty
 from dragonlight_router.selection.spectrograph import SpectrographProfileLoader
 
 logger = structlog.get_logger(__name__)
@@ -587,7 +587,7 @@ async def _run_cascade(
     order: DispatchOrder,
     ctx: DispatchContext,
 ) -> Result[list[ScoredCandidate], Exception]:
-    """Run sovereignty -> MBR -> trust floor -> cost ceiling -> IBR -> CBR -> LBR cascade and return the full ranked list.
+    """Run sovereignty -> MBR -> trust floor -> cost ceiling -> IBR -> CBR -> LBR cascade.
 
     Unlike route(), this returns ALL surviving candidates so dispatch() can
     implement fallback across the ranked list.
@@ -612,7 +612,8 @@ async def _run_cascade(
     # ineligible providers before any scoring or context construction.
     if order.data_sovereignty != DataSovereignty.STANDARD:
         candidates_after_mbr = filter_by_sovereignty(
-            candidates_after_mbr, order.data_sovereignty,
+            candidates_after_mbr,
+            order.data_sovereignty,
         )
         if not candidates_after_mbr:
             return Err(
@@ -625,13 +626,9 @@ async def _run_cascade(
     # Filter out models retired by the health tracker (404/403 at inference).
     # MBR checks registry state but not the health tracker's retirement list,
     # so retired models can slip through MBR on subsequent dispatches.
-    non_retired = [
-        c for c in candidates_after_mbr if not ctx.health_tracker.is_retired(c.name)
-    ]
+    non_retired = [c for c in candidates_after_mbr if not ctx.health_tracker.is_retired(c.name)]
     if not non_retired:
-        return Err(
-            MBRNoCandidatesError("No candidates remain after filtering retired models")
-        )
+        return Err(MBRNoCandidatesError("No candidates remain after filtering retired models"))
     logger.debug(
         "retired_model_filter",
         before=len(candidates_after_mbr),
@@ -921,10 +918,12 @@ async def _try_adapter_dispatch(
                 model=backend_config.model,
                 finish_reason=finish_reason,
             )
-            return Err(RuntimeError(
-                f"Tool-use response truncated (finish_reason='length') "
-                f"from {backend_config.provider}/{backend_config.model}"
-            ))
+            return Err(
+                RuntimeError(
+                    f"Tool-use response truncated (finish_reason='length') "
+                    f"from {backend_config.provider}/{backend_config.model}"
+                )
+            )
 
         # Detect models emitting raw tool-call tokens as text instead of
         # structured tool_calls (e.g. Kimi K2 on NIM).
@@ -932,9 +931,7 @@ async def _try_adapter_dispatch(
         has_raw_tool_tokens = any(m in content for m in _raw_tool_markers)
 
         if not tool_calls_resp and (
-            finish_reason != "stop"
-            or tokens_out <= 50
-            or has_raw_tool_tokens
+            finish_reason != "stop" or tokens_out <= 50 or has_raw_tool_tokens
         ):
             logger.warning(
                 "tool_use_no_tool_calls",
@@ -945,12 +942,14 @@ async def _try_adapter_dispatch(
                 tokens_out=tokens_out,
                 has_raw_tool_tokens=has_raw_tool_tokens,
             )
-            return Err(RuntimeError(
-                f"Tool-use requested but model returned no tool_calls "
-                f"(finish_reason={finish_reason!r}, "
-                f"raw_tokens={has_raw_tool_tokens}) "
-                f"from {backend_config.provider}/{backend_config.model}"
-            ))
+            return Err(
+                RuntimeError(
+                    f"Tool-use requested but model returned no tool_calls "
+                    f"(finish_reason={finish_reason!r}, "
+                    f"raw_tokens={has_raw_tool_tokens}) "
+                    f"from {backend_config.provider}/{backend_config.model}"
+                )
+            )
 
         _record_dispatch_success(
             backend_config,
@@ -1198,7 +1197,8 @@ async def _handle_fallback_chain(
                     min_output_tokens=min_tokens,
                 )
                 ctx.health_tracker.record_error(
-                    backend_config.name, http_status=None,
+                    backend_config.name,
+                    http_status=None,
                 )
                 fallback_chain.append(backend_config.name)
                 continue

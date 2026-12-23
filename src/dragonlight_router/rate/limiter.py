@@ -146,7 +146,11 @@ class RateLimiter:
     # ------------------------------------------------------------------
 
     def acquire(
-        self, provider: str, model_id: str, *, api_key_env: str | None = None,
+        self,
+        provider: str,
+        model_id: str,
+        *,
+        api_key_env: str | None = None,
     ) -> RateSlot:
         """Try to acquire a rate slot.
 
@@ -178,7 +182,8 @@ class RateLimiter:
             try:
                 self._prune_expired(conn, now)
                 conn.execute(
-                    "INSERT INTO rate_slots (slot_id, rate_key, provider, model_id, process_id, acquired_at, expires_at)"
+                    "INSERT INTO rate_slots "
+                    "(slot_id, rate_key, provider, model_id, process_id, acquired_at, expires_at)"
                     " VALUES (?, ?, ?, ?, ?, ?, ?)",
                     (slot_id, rate_key, provider, model_id, os.getpid(), now, expires_at),
                 )
@@ -322,8 +327,7 @@ class RateLimiter:
             current_rpm = row[0] if row else 0
 
             oldest_row = conn.execute(
-                "SELECT MIN(acquired_at) FROM rate_slots"
-                " WHERE rate_key = ? AND acquired_at > ?",
+                "SELECT MIN(acquired_at) FROM rate_slots WHERE rate_key = ? AND acquired_at > ?",
                 (rate_key, window_start),
             ).fetchone()
             oldest_slot_age_s = 0.0

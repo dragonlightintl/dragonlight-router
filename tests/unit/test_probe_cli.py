@@ -62,16 +62,29 @@ class TestBuildParser:
 
     def test_probe_multiple_models(self):
         parser = _build_parser()
-        args = parser.parse_args([
-            "probe", "--model", "m1", "m2", "m3",
-        ])
+        args = parser.parse_args(
+            [
+                "probe",
+                "--model",
+                "m1",
+                "m2",
+                "m3",
+            ]
+        )
         assert args.model == ["m1", "m2", "m3"]
 
     def test_probe_with_axes(self):
         parser = _build_parser()
-        args = parser.parse_args([
-            "probe", "--model", "m1", "--probes", "style", "edge_case",
-        ])
+        args = parser.parse_args(
+            [
+                "probe",
+                "--model",
+                "m1",
+                "--probes",
+                "style",
+                "edge_case",
+            ]
+        )
         assert args.probes == ["style", "edge_case"]
 
     def test_default_judge_model(self):
@@ -81,37 +94,64 @@ class TestBuildParser:
 
     def test_custom_judge_model(self):
         parser = _build_parser()
-        args = parser.parse_args([
-            "probe", "--model", "m1", "--judge-model", "custom/judge",
-        ])
+        args = parser.parse_args(
+            [
+                "probe",
+                "--model",
+                "m1",
+                "--judge-model",
+                "custom/judge",
+            ]
+        )
         assert args.judge_model == "custom/judge"
 
     def test_resume_flags(self):
         parser = _build_parser()
-        args = parser.parse_args([
-            "probe", "--model", "m1", "--resume",
-        ])
+        args = parser.parse_args(
+            [
+                "probe",
+                "--model",
+                "m1",
+                "--resume",
+            ]
+        )
         assert args.resume is True
 
     def test_resume_from(self):
         parser = _build_parser()
-        args = parser.parse_args([
-            "probe", "--model", "m1", "--resume-from", "run-123",
-        ])
+        args = parser.parse_args(
+            [
+                "probe",
+                "--model",
+                "m1",
+                "--resume-from",
+                "run-123",
+            ]
+        )
         assert args.resume_from == "run-123"
 
     def test_merge_checkpoints(self):
         parser = _build_parser()
-        args = parser.parse_args([
-            "probe", "--model", "m1", "--merge-checkpoints",
-        ])
+        args = parser.parse_args(
+            [
+                "probe",
+                "--model",
+                "m1",
+                "--merge-checkpoints",
+            ]
+        )
         assert args.merge_checkpoints is True
 
     def test_write_profiles_flag(self):
         parser = _build_parser()
-        args = parser.parse_args([
-            "probe", "--model", "m1", "--write-profiles",
-        ])
+        args = parser.parse_args(
+            [
+                "probe",
+                "--model",
+                "m1",
+                "--write-profiles",
+            ]
+        )
         assert args.write_profiles is True
 
     def test_stale_max_age(self):

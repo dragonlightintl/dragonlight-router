@@ -1988,19 +1988,28 @@ class TestRoleSelectionModalityGate:
         }
         config_path = tmp_path / "router.yaml"
         config_path.write_text(yaml.dump(config))
-        (state_dir / "model_role_matrix.json").write_text(json.dumps({
-            "coding": {"gemini/models/gemini-2.5-pro": 80},
-        }))
+        (state_dir / "model_role_matrix.json").write_text(
+            json.dumps(
+                {
+                    "coding": {"gemini/models/gemini-2.5-pro": 80},
+                }
+            )
+        )
         from dragonlight_router.catalog.cache import CatalogCache
+
         cache = CatalogCache(cache_path=state_dir / "provider_catalog.json", ttl_hours=24)
-        cache.set({
-            "gemini": [
-                CatalogEntry(model_id="gemini/models/gemini-2.5-pro", provider="gemini"),
-                CatalogEntry(model_id="gemini/models/gemini-3-pro-image", provider="gemini"),
-                CatalogEntry(model_id="gemini/models/gemini-2.5-pro-preview-tts", provider="gemini"),
-                CatalogEntry(model_id="gemini/models/text-embedding-004", provider="gemini"),
-            ],
-        })
+        cache.set(
+            {
+                "gemini": [
+                    CatalogEntry(model_id="gemini/models/gemini-2.5-pro", provider="gemini"),
+                    CatalogEntry(model_id="gemini/models/gemini-3-pro-image", provider="gemini"),
+                    CatalogEntry(
+                        model_id="gemini/models/gemini-2.5-pro-preview-tts", provider="gemini"
+                    ),
+                    CatalogEntry(model_id="gemini/models/text-embedding-004", provider="gemini"),
+                ],
+            }
+        )
         return RouterEngine(config_path=config_path)
 
     def test_select_models_excludes_media_backends(self, tmp_path, monkeypatch):
@@ -2016,7 +2025,8 @@ class TestRoleSelectionModalityGate:
         monkeypatch.setenv("GEMINI_API_KEY", "test-key")
         engine = self._engine_with_media_catalog(tmp_path)
         candidates = engine.select_for_task(
-            intent_category="coding", requires_tool_use=True,
+            intent_category="coding",
+            requires_tool_use=True,
         )
         ids = {c.model_id for c in candidates}
         assert "gemini/models/gemini-3-pro-image" not in ids

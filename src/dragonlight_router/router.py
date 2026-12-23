@@ -650,6 +650,7 @@ class RouterEngine:
         # floor) either excluded or under-weighted them. 70b stays COMPLEX;
         # a 32b coder stays MODERATE (its keyword wins, size is under 50).
         import re
+
         param_counts = [int(n) for n in re.findall(r"(\d+)b\b", lower)]
         if param_counts and max(param_counts) >= 50:
             tier = BackendTier.COMPLEX
@@ -1108,7 +1109,8 @@ class RouterEngine:
                 if backend is not None:
                     config = backend.config
                     sovereign_check = filter_by_sovereignty(
-                        [config], data_sovereignty,
+                        [config],
+                        data_sovereignty,
                     )
                     if sovereign_check:
                         sovereign_ids.append(model_id)

@@ -27,7 +27,9 @@ from dragonlight_router.selection.sovereignty import (
 pytestmark = pytest.mark.unit
 
 
-def _make_backend(name: str, provider: str, tier: BackendTier = BackendTier.SIMPLE) -> BackendConfig:
+def _make_backend(
+    name: str, provider: str, tier: BackendTier = BackendTier.SIMPLE
+) -> BackendConfig:
     """Build a minimal BackendConfig for testing."""
     return BackendConfig(
         name=name,
@@ -46,6 +48,7 @@ def _make_backend(name: str, provider: str, tier: BackendTier = BackendTier.SIMP
 # DataSovereignty enum
 # ---------------------------------------------------------------------------
 
+
 class TestDataSovereigntyEnum:
     def test_values(self) -> None:
         """[SOV-001 AC-1] DataSovereignty enum has correct string values."""
@@ -62,6 +65,7 @@ class TestDataSovereigntyEnum:
 # Provider classification correctness
 # ---------------------------------------------------------------------------
 
+
 class TestProviderClassification:
     def test_sovereign_eligible_providers(self) -> None:
         """[SOV-001 AC-2] Sovereign-eligible providers are correctly classified."""
@@ -73,7 +77,9 @@ class TestProviderClassification:
         """[SOV-001 AC-2] Non-sovereign providers are correctly classified."""
         non_sovereign = ["nvidia", "anthropic", "openai", "google", "cohere", "openrouter"]
         for provider in non_sovereign:
-            assert not is_sovereign_eligible(provider), f"{provider} should NOT be sovereign-eligible"
+            assert not is_sovereign_eligible(provider), (
+                f"{provider} should NOT be sovereign-eligible"
+            )
 
     def test_unknown_provider_defaults_ineligible(self) -> None:
         """[SOV-001 AC-2] Unknown providers default to ineligible (deny-by-default)."""
@@ -83,8 +89,18 @@ class TestProviderClassification:
     def test_air_gapped_only_local(self) -> None:
         """[SOV-001 AC-3] Only local providers are air-gapped eligible."""
         assert is_air_gapped_eligible("local")
-        non_air_gapped = ["nvidia", "groq", "together", "cerebras", "mistral",
-                          "anthropic", "openai", "google", "cohere", "openrouter"]
+        non_air_gapped = [
+            "nvidia",
+            "groq",
+            "together",
+            "cerebras",
+            "mistral",
+            "anthropic",
+            "openai",
+            "google",
+            "cohere",
+            "openrouter",
+        ]
         for provider in non_air_gapped:
             assert not is_air_gapped_eligible(provider), f"{provider} should NOT be air-gapped"
 
@@ -102,6 +118,7 @@ class TestProviderClassification:
 # ---------------------------------------------------------------------------
 # Candidate filtering
 # ---------------------------------------------------------------------------
+
 
 class TestFilterBySovereignty:
     def _all_provider_candidates(self) -> list[BackendConfig]:
@@ -198,6 +215,7 @@ class TestFilterBySovereignty:
 # DispatchOrder sovereignty field
 # ---------------------------------------------------------------------------
 
+
 class TestDispatchOrderSovereignty:
     def test_default_is_standard(self) -> None:
         """[SOV-001 AC-8] DispatchOrder.data_sovereignty defaults to STANDARD."""
@@ -237,6 +255,7 @@ class TestDispatchOrderSovereignty:
     def test_frozen(self) -> None:
         """[SOV-001 AC-8] DispatchOrder.data_sovereignty is frozen (immutable)."""
         import dataclasses
+
         order = DispatchOrder(
             intent_category="general",
             specific_intent="chat",
@@ -252,6 +271,7 @@ class TestDispatchOrderSovereignty:
 # ---------------------------------------------------------------------------
 # Trust tier forcing integration
 # ---------------------------------------------------------------------------
+
 
 class TestSovereigntyTrustTierForcing:
     """Verify that sovereignty dispatch forces UNTRUSTED context filtering."""

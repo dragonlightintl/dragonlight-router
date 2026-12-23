@@ -81,9 +81,9 @@ def _query_budget_db(
 
         now = time.time()
         cutoff_minute = now - 60.0
-        start_of_day = dt.datetime.now(dt.UTC).replace(
-            hour=0, minute=0, second=0, microsecond=0
-        ).timestamp()
+        start_of_day = (
+            dt.datetime.now(dt.UTC).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        )
 
         # RPM: requests in last 60 seconds
         row = conn.execute(
@@ -227,7 +227,9 @@ def _cmd_status(args: argparse.Namespace) -> int:
             if active_providers:
                 print(f"Providers with daily requests: {len(active_providers)}")
                 sorted_provs = sorted(
-                    active_providers.items(), key=lambda x: x[1], reverse=True,
+                    active_providers.items(),
+                    key=lambda x: x[1],
+                    reverse=True,
                 )
                 for prov, count in sorted_provs:
                     tokens = daily_token_counts.get(prov, 0)
@@ -284,18 +286,14 @@ def _cmd_budget(args: argparse.Namespace) -> int:
         # RPM
         rpm_remaining = max(0, rpm_limit - usage["rpm_used"])
         rpm_used = usage["rpm_used"]
-        print(
-            f"    RPM:  {rpm_used:>6} used / {rpm_limit:>6} limit"
-            f"  ({rpm_remaining} remaining)"
-        )
+        print(f"    RPM:  {rpm_used:>6} used / {rpm_limit:>6} limit  ({rpm_remaining} remaining)")
 
         # RPD
         rpd_used = usage["rpd_used"]
         if rpd_limit is not None:
             rpd_remaining = max(0, rpd_limit - rpd_used)
             print(
-                f"    RPD:  {rpd_used:>6} used / {rpd_limit:>6} limit"
-                f"  ({rpd_remaining} remaining)"
+                f"    RPD:  {rpd_used:>6} used / {rpd_limit:>6} limit  ({rpd_remaining} remaining)"
             )
         else:
             print(f"    RPD:  {rpd_used:>6} used / unlimited")
@@ -305,8 +303,7 @@ def _cmd_budget(args: argparse.Namespace) -> int:
         if tpm_limit is not None:
             tpm_remaining = max(0, tpm_limit - tpm_used)
             print(
-                f"    TPM:  {tpm_used:>6} used / {tpm_limit:>6} limit"
-                f"  ({tpm_remaining} remaining)"
+                f"    TPM:  {tpm_used:>6} used / {tpm_limit:>6} limit  ({tpm_remaining} remaining)"
             )
         else:
             print(f"    TPM:  {tpm_used:>6} used / unlimited")

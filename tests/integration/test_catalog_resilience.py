@@ -107,6 +107,7 @@ def _setup_env_with_cached_catalog(
         "catalog_ttl_hours": 24,
         "default_top_n": 12,
         "max_consecutive_same_provider": 2,
+        "admin_open": True,
         "providers": [
             {
                 "name": "groq",

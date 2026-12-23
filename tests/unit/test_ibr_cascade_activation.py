@@ -376,8 +376,8 @@ class TestWeightProfileDimensions:
 class TestMBRTierFloorNewCategories:
     """New intent categories produce correct tier floors."""
 
-    def test_refactoring_moderate(self):
-        assert _INTENT_TIER_FLOOR["refactoring"] == BackendTier.MODERATE
+    def test_refactoring_complex(self):
+        assert _INTENT_TIER_FLOOR["refactoring"] == BackendTier.COMPLEX
 
     def test_documentation_simple(self):
         assert _INTENT_TIER_FLOOR["documentation"] == BackendTier.SIMPLE
@@ -391,8 +391,8 @@ class TestMBRTierFloorNewCategories:
     def test_performance_optimization_complex(self):
         assert _INTENT_TIER_FLOOR["performance_optimization"] == BackendTier.COMPLEX
 
-    def test_migration_moderate(self):
-        assert _INTENT_TIER_FLOOR["migration"] == BackendTier.MODERATE
+    def test_migration_complex(self):
+        assert _INTENT_TIER_FLOOR["migration"] == BackendTier.COMPLEX
 
     def test_api_design_moderate(self):
         assert _INTENT_TIER_FLOOR["api_design"] == BackendTier.MODERATE

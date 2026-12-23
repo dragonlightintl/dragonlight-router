@@ -53,8 +53,15 @@ def _make_backend(
     *,
     env_key: str = "OPENROUTER_API_KEY",
     env_value: str | None = "sk-or-test-key",
+    monkeypatch: pytest.MonkeyPatch,
 ) -> OpenRouterBackend:
-    """Build an OpenRouterBackend with optional transport injection."""
+    """Build an OpenRouterBackend with optional transport injection.
+
+    Uses monkeypatch (not patch.dict) so the env var stays set for the
+    rest of the test, not just for construction — health_check() and
+    generate() re-read the env var live at call time, after this helper
+    has already returned.
+    """
     config = make_backend_config(
         name="openrouter-test",
         provider="openrouter",
@@ -62,9 +69,10 @@ def _make_backend(
         base_url="https://openrouter.ai/api",
         env_key=env_key,
     )
-    env = {env_key: env_value} if env_value else {}
-    with patch.dict("os.environ", env, clear=True):
-        return OpenRouterBackend(config, _transport=transport)
+    monkeypatch.delenv(env_key, raising=False)
+    if env_value:
+        monkeypatch.setenv(env_key, env_value)
+    return OpenRouterBackend(config, _transport=transport)
 
 
 # ---------------------------------------------------------------------------
@@ -219,47 +227,47 @@ async def test_health_check_missing_env_var_returns_false(make_backend_config):
 
 
 @pytest.mark.asyncio
-async def test_health_check_success(make_backend_config):
+async def test_health_check_success(make_backend_config, monkeypatch):
     """health_check returns True on 200 from the models endpoint."""
     response_body = {"object": "list", "data": [{"id": "openai/gpt-4o", "object": "model"}]}
     transport = httpx.MockTransport(lambda request: httpx.Response(200, json=response_body))
-    backend = _make_backend(make_backend_config, transport)
+    backend = _make_backend(make_backend_config, transport, monkeypatch=monkeypatch)
     result = await backend.health_check()
     assert result is True
     assert backend.status == BackendStatus.AVAILABLE
 
 
 @pytest.mark.asyncio
-async def test_health_check_unauthorized(make_backend_config):
+async def test_health_check_unauthorized(make_backend_config, monkeypatch):
     """health_check returns False on 401."""
     transport = httpx.MockTransport(lambda request: httpx.Response(401, json={"error": "bad key"}))
-    backend = _make_backend(make_backend_config, transport)
+    backend = _make_backend(make_backend_config, transport, monkeypatch=monkeypatch)
     result = await backend.health_check()
     assert result is False
     assert backend.status == BackendStatus.ERROR
 
 
 @pytest.mark.asyncio
-async def test_health_check_connection_error(make_backend_config):
+async def test_health_check_connection_error(make_backend_config, monkeypatch):
     """health_check returns False on connection failure."""
 
     def _raise(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("connection refused")
 
     transport = httpx.MockTransport(_raise)
-    backend = _make_backend(make_backend_config, transport)
+    backend = _make_backend(make_backend_config, transport, monkeypatch=monkeypatch)
     result = await backend.health_check()
     assert result is False
     assert backend.status == BackendStatus.ERROR
 
 
 @pytest.mark.asyncio
-async def test_health_check_404_sets_offline(make_backend_config):
+async def test_health_check_404_sets_offline(make_backend_config, monkeypatch):
     """health_check sets OFFLINE status on 404."""
     transport = httpx.MockTransport(
         lambda request: httpx.Response(404, json={"error": "not found"})
     )
-    backend = _make_backend(make_backend_config, transport)
+    backend = _make_backend(make_backend_config, transport, monkeypatch=monkeypatch)
     result = await backend.health_check()
     assert result is False
     assert backend.status == BackendStatus.OFFLINE
@@ -271,11 +279,11 @@ async def test_health_check_404_sets_offline(make_backend_config):
 
 
 @pytest.mark.asyncio
-async def test_generate_streaming_success(make_backend_config):
+async def test_generate_streaming_success(make_backend_config, monkeypatch):
     """Streaming generate yields text chunks through OpenRouter."""
     sse = _sse_lines("Hello", " world")
     transport = httpx.MockTransport(lambda request: _stream_response(200, sse))
-    backend = _make_backend(make_backend_config, transport)
+    backend = _make_backend(make_backend_config, transport, monkeypatch=monkeypatch)
 
     chunks: list[str] = []
     async for chunk in backend.generate(

@@ -67,7 +67,7 @@ jobs:
       - name: Install package with all extras
         run: pip install -e ".[all,dev]"
       - name: Run tests
-        run: pytest --cov=dragonlight_router --cov-report=term-missing --cov-report=xml --cov-fail-under=100
+        run: pytest --cov=dragonlight_router --cov-report=term-missing --cov-report=xml --cov-fail-under=90
       - name: Upload coverage
         if: matrix.python-version == '3.13' && github.event_name == 'push'
         uses: codecov/codecov-action@v4

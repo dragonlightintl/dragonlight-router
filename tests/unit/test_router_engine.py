@@ -2003,7 +2003,8 @@ class TestRoleSelectionModalityGate:
         })
         return RouterEngine(config_path=config_path)
 
-    def test_select_models_excludes_media_backends(self, tmp_path):
+    def test_select_models_excludes_media_backends(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key")
         engine = self._engine_with_media_catalog(tmp_path)
         ranked = engine.select_models("coding", top_n=100)
         assert "gemini/models/gemini-2.5-pro" in ranked

@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from enum import Enum, unique
-from typing import NoReturn, Protocol, TypeVar, runtime_checkable
+from typing import Any, NoReturn, Protocol, TypeVar, runtime_checkable
 
 T = TypeVar("T")
 E = TypeVar("E")
@@ -215,14 +215,14 @@ class DispatchOrder:
     model: str | None = None
     # Tool-use support: OpenAI-format tool definitions and structured messages.
     # When tools is set, the adapter layer includes them in the API request body.
-    tools: tuple[dict, ...] | None = None
-    tool_choice: str | dict | None = None
+    tools: tuple[dict[str, Any], ...] | None = None
+    tool_choice: str | dict[str, Any] | None = None
     # Structured message list for multi-turn tool-use conversations.
     # When set, takes precedence over operator_message/system_prompt for
     # building the API request body. Each dict follows the OpenAI message
     # format: {"role": "...", "content": "...", ...} including tool/assistant
     # messages with tool_calls and tool_call_id.
-    messages: tuple[dict, ...] | None = None
+    messages: tuple[dict[str, Any], ...] | None = None
     # Minimum output token threshold for non-streaming dispatch. If a model
     # returns fewer tokens than this, treat it as insufficient output and
     # continue to the next candidate in the fallback chain. Set to 0 to
@@ -351,7 +351,7 @@ class EngineResponse:
     dispatch_mode: str = "cascade"
     # Tool-use support: raw tool_call objects from the LLM API response.
     # Present when the model returns tool_calls instead of (or alongside) text content.
-    tool_calls: list[dict] | None = None
+    tool_calls: list[dict[str, Any]] | None = None
     # Finish reason from the API: "stop", "tool_calls", "length", etc.
     finish_reason: str | None = None
 
@@ -494,7 +494,7 @@ class StreamChunk:
     ibr_active: bool = False
     dispatch_mode: str = "cascade"
     # Tool-use support in streaming metadata chunks.
-    tool_calls: list[dict] | None = None
+    tool_calls: list[dict[str, Any]] | None = None
     finish_reason: str | None = None
 
 

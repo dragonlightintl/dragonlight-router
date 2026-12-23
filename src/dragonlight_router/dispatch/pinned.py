@@ -37,7 +37,7 @@ logger = structlog.get_logger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def _cascade():
+def _cascade() -> Any:
     """Lazy import of cascade module to avoid circular import at module level."""
     from dragonlight_router.dispatch import cascade
 
@@ -263,7 +263,7 @@ async def _pinned_dispatch_full(
 
     # Dispatch to adapter
     t0 = time.monotonic()
-    tool_calls_resp: list[dict] | None = None
+    tool_calls_resp: list[dict[str, Any]] | None = None
     finish_reason: str | None = None
     try:
         # Tool-use path: non-streaming, returns full message with tool_calls

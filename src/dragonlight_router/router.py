@@ -683,9 +683,9 @@ class RouterEngine:
                 all_model_ids.add(model_id)
         catalog_result = self._catalog.get()
         if isinstance(catalog_result, Ok):
-            for _provider_name, entries in catalog_result.value.items():
-                for entry in entries:
-                    all_model_ids.add(entry.model_id)
+            for _provider_name, catalog_models in catalog_result.value.items():
+                for catalog_entry in catalog_models:
+                    all_model_ids.add(catalog_entry.model_id)
         assert isinstance(all_model_ids, set), "result must be a set"
         return all_model_ids
 

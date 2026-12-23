@@ -44,6 +44,7 @@ dev = [
     "mypy==1.20.2",
     "ruff==0.15.20",
     "bandit==1.9.4",
+    "types-PyYAML",
 ]
 docs = ["mkdocs-material>=9.0", "mkdocs>=1.6", "mkdocstrings[python]>=0.26"]
 

@@ -790,7 +790,7 @@ def _resolve_messages(
 
 
 def _estimate_and_log_tokens(
-    messages: list[dict],
+    messages: list[dict[str, Any]],
     content: str,
     backend_name: str,
 ) -> tuple[int, int]:
@@ -1024,7 +1024,7 @@ def _build_engine_response(
     cost_usd: float,
     latency_ms: float,
     fallback_chain: list[str],
-    tool_calls: list[dict] | None = None,
+    tool_calls: list[dict[str, Any]] | None = None,
     finish_reason: str | None = None,
 ) -> EngineResponse:
     """Assemble the final EngineResponse from generation results."""

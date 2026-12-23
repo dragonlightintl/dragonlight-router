@@ -1134,6 +1134,8 @@ async def metrics_handler(request: Request) -> JSONResponse:
 # Extracted to server/openapi.py; re-exported here for backward compatibility.
 
 from dragonlight_router.server.openapi import (  # noqa: E402, F401
-    _build_openapi_schema,
-    openapi_handler,
+    _build_openapi_schema as _build_openapi_schema,
+)
+from dragonlight_router.server.openapi import (  # noqa: E402, F401
+    openapi_handler as openapi_handler,
 )

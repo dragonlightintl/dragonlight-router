@@ -29,11 +29,11 @@ _DEFAULT_BLEND = 0.7
 # ---------------------------------------------------------------------------
 
 
-def _resolve_state_dir(args_state_dir: str | None) -> Path:
+def _resolve_state_dir(args_state_dir: str | None, config_path: Path | None = None) -> Path:
     """Resolve state_dir from CLI arg or router config."""
     if args_state_dir:
         return Path(args_state_dir)
-    result = load_config()
+    result = load_config(config_path)
     if result.is_ok():
         return result.unwrap().state_dir
     return Path("./router_state")
@@ -89,9 +89,9 @@ def _extract_roles(matrix_data: dict[str, Any]) -> dict[str, list[dict[str, Any]
 
 def _cmd_seed(args: argparse.Namespace) -> int:
     """Auto-populate the role matrix from the provider catalog."""
-    state_dir = _resolve_state_dir(args.state_dir)
-    merge = args.merge
     config_path = Path(args.config) if args.config else None
+    state_dir = _resolve_state_dir(args.state_dir, config_path)
+    merge = args.merge
 
     try:
         from dragonlight_router.roles.auto_populate import auto_populate_matrix
@@ -106,7 +106,7 @@ def _cmd_seed(args: argparse.Namespace) -> int:
 
     logger.info("matrix_seed_starting", state_dir=str(state_dir), merge=merge)
     try:
-        auto_populate_matrix(state_dir, merge_existing=merge, config_path=config_path)
+        auto_populate_matrix(state_dir, merge_existing=merge)
         print(f"Matrix seeded successfully -> {state_dir / 'model_role_matrix.json'}")
         return 0
     except Exception as exc:  # noqa: BLE001

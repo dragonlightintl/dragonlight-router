@@ -1502,7 +1502,8 @@ class TestPinnedModalityMismatch:
 
     def test_text_order_pinned_to_image_model_fast_fails(self, make_backend_config):
         backend, state, backend_config = _make_backend_and_state(
-            make_backend_config, name="gemini/models/gemini-3-pro-image",
+            make_backend_config,
+            name="gemini/models/gemini-3-pro-image",
         )
         registry = MagicMock(spec=BackendRegistry)
         registry.get.return_value = (backend, state)
@@ -1511,6 +1512,7 @@ class TestPinnedModalityMismatch:
 
         # Rebuild capabilities with image_gen-only modalities
         from dataclasses import replace
+
         image_caps = replace(backend_config.capabilities, modalities=frozenset({"image_gen"}))
         image_config = replace(backend_config, capabilities=image_caps)
         backend.config = image_config
@@ -1525,7 +1527,8 @@ class TestPinnedModalityMismatch:
 
     def test_matching_modality_pin_passes_preflight(self, make_backend_config):
         backend, state, backend_config = _make_backend_and_state(
-            make_backend_config, name="pinned/text-model",
+            make_backend_config,
+            name="pinned/text-model",
         )
         registry = MagicMock(spec=BackendRegistry)
         registry.get.return_value = (backend, state)

@@ -76,7 +76,8 @@ class BackendRegistry:
         modality, so callers pick their slice here.
         """
         return [
-            name for name, backend in self._backends.items()
+            name
+            for name, backend in self._backends.items()
             if modality in backend.config.capabilities.modalities
         ]
 

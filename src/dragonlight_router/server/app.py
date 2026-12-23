@@ -117,7 +117,7 @@ def create_app(config_path: Path | None = None, **overrides: Any) -> Starlette:
             )
 
     @contextlib.asynccontextmanager
-    async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
+    async def lifespan(app: Starlette) -> AsyncGenerator[None]:
         _lifespan_logger.info("server_starting")
 
         # Bootstrap: refresh catalog at startup (concurrent, one fetch per provider).

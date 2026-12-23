@@ -9,11 +9,11 @@ from unittest.mock import patch
 import pytest
 
 from dragonlight_router.rate.limiter import (
+    _DEFAULT_SLOT_TTL_SECONDS,
+    _WINDOW_SECONDS,
     RateLimiter,
     RateSlot,
     RateUsage,
-    _DEFAULT_SLOT_TTL_SECONDS,
-    _WINDOW_SECONDS,
 )
 
 

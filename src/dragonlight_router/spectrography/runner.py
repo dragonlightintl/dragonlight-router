@@ -996,7 +996,7 @@ def _store_to_sqlite(
             store.record_run_start(
                 run_id=state.run_id,
                 judge_model=cfg.judge_model,
-                model_count=len(set(r.model_id for r in state.results)),
+                model_count=len({r.model_id for r in state.results}),
                 probe_count=len(state.results),
             )
 

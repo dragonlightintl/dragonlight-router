@@ -1099,8 +1099,8 @@ class TestRetiredModelFiltering:
     @pytest.mark.asyncio
     async def test_fallback_chain_skips_retired_model(self, make_backend_config):
         """_handle_fallback_chain skips candidates retired mid-cascade."""
-        from dragonlight_router.health.tracker import HealthTracker
         from dragonlight_router.dispatch.cascade import _handle_fallback_chain
+        from dragonlight_router.health.tracker import HealthTracker
 
         b1 = make_backend_config(name="b1", provider="prov1", model="model-a")
         b2 = make_backend_config(name="b2", provider="prov2", model="model-b")
@@ -1133,16 +1133,20 @@ class TestStatusFromMessage:
 
     def test_google_style_404_parsed(self):
         from dragonlight_router.dispatch.cascade import _status_from_message
+
         assert _status_from_message(RuntimeError("Google API error 404")) == 404
 
     def test_colon_style_parsed(self):
         from dragonlight_router.dispatch.cascade import _status_from_message
+
         assert _status_from_message(RuntimeError("upstream status: 429")) == 429
 
     def test_no_status_returns_none(self):
         from dragonlight_router.dispatch.cascade import _status_from_message
+
         assert _status_from_message(RuntimeError("connection reset")) is None
 
     def test_unrelated_number_ignored(self):
         from dragonlight_router.dispatch.cascade import _status_from_message
+
         assert _status_from_message(RuntimeError("took 1234 ms")) is None

@@ -9,14 +9,14 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from enum import Enum, unique
-from typing import Generic, NoReturn, Protocol, TypeVar, runtime_checkable
+from typing import NoReturn, Protocol, TypeVar, runtime_checkable
 
 T = TypeVar("T")
 E = TypeVar("E")
 
 
 @dataclass(frozen=True)
-class Ok(Generic[T]):
+class Ok[T]:
     """Successful result containing a value."""
 
     value: T
@@ -39,7 +39,7 @@ class Ok(Generic[T]):
 
 
 @dataclass(frozen=True)
-class Err(Generic[E]):
+class Err[E]:
     """Failed result containing an error."""
 
     error: E

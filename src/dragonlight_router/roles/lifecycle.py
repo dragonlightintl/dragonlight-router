@@ -186,10 +186,7 @@ def _normalize_matrix(raw: dict[str, Any]) -> dict[str, Any]:
     roles: dict[str, Any] = {}
     for key, value in raw.items():
         if isinstance(value, dict):
-            roles[key] = [
-                {"model_id": model_id, "rank": rank}
-                for model_id, rank in value.items()
-            ]
+            roles[key] = [{"model_id": model_id, "rank": rank} for model_id, rank in value.items()]
     return {
         "version": raw.get("version", 1),
         "default_rank": raw.get("default_rank", 20),

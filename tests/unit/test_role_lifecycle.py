@@ -1,5 +1,3 @@
-
-
 class TestSeedPurgesExcludedModels:
     """auto_seed removes matrix entries the current exclusion rules reject."""
 
@@ -23,10 +21,14 @@ class TestSeedPurgesExcludedModels:
             },
         }
         (state / "model_role_matrix.json").write_text(json.dumps(matrix))
-        (state / "provider_catalog.json").write_text(json.dumps({
-            "cached_at": "2026-07-05T00:00:00+00:00",
-            "providers": {},
-        }))
+        (state / "provider_catalog.json").write_text(
+            json.dumps(
+                {
+                    "cached_at": "2026-07-05T00:00:00+00:00",
+                    "providers": {},
+                }
+            )
+        )
 
         auto_seed_new_models(state)
 

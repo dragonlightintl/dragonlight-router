@@ -185,7 +185,10 @@ def _try_tiers(
         return Ok(primary)
 
     return _try_degraded_tiers(
-        registry, order, degraded_tiers, requested_tier,
+        registry,
+        order,
+        degraded_tiers,
+        requested_tier,
     )
 
 
@@ -199,7 +202,11 @@ def _try_degraded_tiers(
     for tier in degraded_tiers:
         logger.debug("trying tier", tier=tier.value, degraded=True)
         healthy = _candidates_for_tier(
-            registry, order, tier, requested_tier, is_degraded=True,
+            registry,
+            order,
+            tier,
+            requested_tier,
+            is_degraded=True,
         )
         if healthy:
             logger.warning(

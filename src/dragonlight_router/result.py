@@ -17,7 +17,7 @@ T = TypeVar("T")
 E = TypeVar("E")
 
 
-def ok(value: T) -> Ok[T]:
+def ok[T](value: T) -> Ok[T]:
     """Create an Ok result."""
     result = Ok(value)
     assert isinstance(result, Ok), "ok must return an Ok instance"
@@ -25,7 +25,7 @@ def ok(value: T) -> Ok[T]:
     return result
 
 
-def err(error: E) -> Err[E]:
+def err[E](error: E) -> Err[E]:
     """Create an Err result."""
     result = Err(error)
     assert isinstance(result, Err), "err must return an Err instance"
@@ -33,7 +33,7 @@ def err(error: E) -> Err[E]:
     return result
 
 
-def is_ok(result: Result[T, E]) -> bool:
+def is_ok[T, E](result: Result[T, E]) -> bool:
     """Check if result is Ok."""
     assert result is not None, "result must not be None"
     ok_result = result.is_ok()
@@ -41,7 +41,7 @@ def is_ok(result: Result[T, E]) -> bool:
     return ok_result
 
 
-def is_err(result: Result[T, E]) -> bool:
+def is_err[T, E](result: Result[T, E]) -> bool:
     """Check if result is Err."""
     assert result is not None, "result must not be None"
     err_result = result.is_err()
@@ -49,7 +49,7 @@ def is_err(result: Result[T, E]) -> bool:
     return err_result
 
 
-def unwrap(result: Result[T, E]) -> T:
+def unwrap[T, E](result: Result[T, E]) -> T:
     """Extract value from Ok result, panic on Err."""
     assert result is not None, "result must not be None"
     if result.is_ok():
@@ -60,7 +60,7 @@ def unwrap(result: Result[T, E]) -> T:
         raise AssertionError("Called unwrap on Err value")
 
 
-def unwrap_err(result: Result[T, E]) -> E:
+def unwrap_err[T, E](result: Result[T, E]) -> E:
     """Extract error from Err result, panic on Ok."""
     assert result is not None, "result must not be None"
     if result.is_err():

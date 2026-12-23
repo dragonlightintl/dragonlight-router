@@ -310,8 +310,16 @@ class TestProfileStorage:
                (model_id, dimension, dim_key, score, confidence, sample_count,
                 run_id, updated_at)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            ("partial/model", "task", "generation", 0.9, 0.8, 10, "run-x",
-             datetime.now(UTC).isoformat()),
+            (
+                "partial/model",
+                "task",
+                "generation",
+                0.9,
+                0.8,
+                10,
+                "run-x",
+                datetime.now(UTC).isoformat(),
+            ),
         )
         store.conn.commit()
         loaded = store.load_profile("partial/model")

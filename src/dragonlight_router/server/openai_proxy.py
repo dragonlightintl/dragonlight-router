@@ -480,12 +480,14 @@ def _build_auto_models() -> list[dict[str, Any]]:
     created = int(time.time())
     models = []
     for model_id in sorted(AUTO_INTENT_MAP.keys()):
-        models.append({
-            "id": model_id,
-            "object": "model",
-            "created": created,
-            "owned_by": "dragonlight",
-        })
+        models.append(
+            {
+                "id": model_id,
+                "object": "model",
+                "created": created,
+                "owned_by": "dragonlight",
+            }
+        )
     return models
 
 
@@ -502,14 +504,18 @@ async def models_handler(request: Request) -> JSONResponse:
     for _name, backend, _state in engine._registry.all_backends():
         if "text" not in backend.config.capabilities.modalities:
             continue
-        models.append({
-            "id": backend.config.name,
-            "object": "model",
-            "created": 0,
-            "owned_by": backend.config.provider,
-        })
+        models.append(
+            {
+                "id": backend.config.name,
+                "object": "model",
+                "created": 0,
+                "owned_by": backend.config.provider,
+            }
+        )
 
-    return JSONResponse({
-        "object": "list",
-        "data": models,
-    })
+    return JSONResponse(
+        {
+            "object": "list",
+            "data": models,
+        }
+    )

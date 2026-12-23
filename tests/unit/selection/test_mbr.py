@@ -653,7 +653,12 @@ class TestModalityFiltering:
 
         text_backend = _make_backend("text-llm", 8192, False, True, False, True)
         image_backend = _make_backend(
-            "image-model", 8192, False, True, False, True,
+            "image-model",
+            8192,
+            False,
+            True,
+            False,
+            True,
             modalities=frozenset({"image_gen"}),
         )
         order = _bare_text_order()
@@ -669,7 +674,12 @@ class TestModalityFiltering:
         """modalities_required={'image_gen'} keeps only image-capable candidates."""
         text_backend = _make_backend("text-llm", 8192, True, True, True, True)
         image_backend = _make_backend(
-            "image-model", 8192, False, True, False, True,
+            "image-model",
+            8192,
+            False,
+            True,
+            False,
+            True,
             modalities=frozenset({"image_gen"}),
         )
         order = _bare_text_order(modalities_required=frozenset({"image_gen"}))
@@ -681,11 +691,21 @@ class TestModalityFiltering:
         """{'vision','text'} order requires backends whose modalities are a superset."""
         text_only = _make_backend("text-llm", 8192, True, True, True, True)
         vision_only = _make_backend(
-            "vision-model", 8192, False, True, False, True,
+            "vision-model",
+            8192,
+            False,
+            True,
+            False,
+            True,
             modalities=frozenset({"vision"}),
         )
         vision_text = _make_backend(
-            "vision-text-model", 8192, True, True, True, True,
+            "vision-text-model",
+            8192,
+            True,
+            True,
+            True,
+            True,
             modalities=frozenset({"vision", "text"}),
         )
         order = _bare_text_order(modalities_required=frozenset({"vision", "text"}))
@@ -705,7 +725,12 @@ class TestModalityFiltering:
         """Orders WITH requirements also exclude modality-mismatched backends."""
         text_backend = _make_backend("text-llm", 128_000, True, True, True, True)
         image_backend = _make_backend(
-            "image-model", 128_000, True, True, True, True,
+            "image-model",
+            128_000,
+            True,
+            True,
+            True,
+            True,
             modalities=frozenset({"image_gen"}),
         )
         order = _bare_text_order(
@@ -736,7 +761,9 @@ class TestModalityFiltering:
         """Registry-level: filter_by_capabilities never returns modality mismatches."""
         text_cfg = _make_config("text-llm", BackendTier.LOCAL)
         image_cfg = _make_config(
-            "image-model", BackendTier.LOCAL, modalities=frozenset({"image_gen"}),
+            "image-model",
+            BackendTier.LOCAL,
+            modalities=frozenset({"image_gen"}),
         )
         registry = _build_registry(text_cfg, image_cfg)
 

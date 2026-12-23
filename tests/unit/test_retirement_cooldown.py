@@ -220,7 +220,7 @@ class TestPerModelTTL:
         ht._suspended["m-429"] = now - 15.0
 
         assert ht.is_retired("m-429") is False  # expired
-        assert ht.is_retired("m-403") is True   # still cooling down
+        assert ht.is_retired("m-403") is True  # still cooling down
 
 
 class TestCooldownConfigurable:

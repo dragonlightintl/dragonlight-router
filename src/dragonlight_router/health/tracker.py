@@ -181,15 +181,21 @@ class HealthTracker:
             return
         if http_status == 403:
             self._suspend_model_with_ttl(
-                model_id, ttl_s=self._suspend_ttl_403_s, reason="403_at_inference",
+                model_id,
+                ttl_s=self._suspend_ttl_403_s,
+                reason="403_at_inference",
             )
         elif http_status == 429:
             self._suspend_model_with_ttl(
-                model_id, ttl_s=self._suspend_ttl_429_s, reason="429_rate_limited",
+                model_id,
+                ttl_s=self._suspend_ttl_429_s,
+                reason="429_rate_limited",
             )
         elif http_status is not None and http_status >= 500:
             self._suspend_model_with_ttl(
-                model_id, ttl_s=self._suspend_ttl_5xx_s, reason=f"{http_status}_server_error",
+                model_id,
+                ttl_s=self._suspend_ttl_5xx_s,
+                reason=f"{http_status}_server_error",
             )
         self._error_counts[model_id] = self._error_counts.get(model_id, 0) + 1
         if self._db is not None:

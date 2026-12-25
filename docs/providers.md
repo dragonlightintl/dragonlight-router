@@ -1,6 +1,6 @@
 # Providers
 
-The router supports 11 LLM providers. Each provider is implemented as an adapter that conforms to the `GenerativeBackend` protocol.
+The router supports 12 LLM providers. Each provider is implemented as an adapter that conforms to the `GenerativeBackend` protocol.
 
 ## Supported providers
 
@@ -17,6 +17,7 @@ The router supports 11 LLM providers. Each provider is implemented as an adapter
 | OpenAI | `OpenAIBackend` | Dynamic | Bearer token | OpenAI-compatible (canonical implementation) |
 | OpenRouter | `OpenRouterBackend` | Dynamic | Bearer token | OpenAI-compatible |
 | Together | `TogetherBackend` | Dynamic | Bearer token | OpenAI-compatible |
+| Venice | `VeniceBackend` | Dynamic | Bearer token | OpenAI-compatible; documented no-log/no-train data policy |
 
 "Dynamic" catalog refresh means the router fetches the provider's `/v1/models` endpoint (or equivalent) to discover available models. The refresh runs at startup and can be triggered on demand via `POST /v1/catalog/refresh`.
 
@@ -56,6 +57,12 @@ Ollama runs locally and requires no API key or rate limits. The adapter connects
 The adapter uses Ollama's OpenAI-compatible endpoint (`/v1/chat/completions`). Health checks hit `GET /api/tags`. Connection timeouts are set to 120 seconds to accommodate slower initial model loads.
 
 When Ollama is unreachable, the backend is marked as OFFLINE (not ERROR) since it is expected to be unavailable on machines without a local Ollama instance.
+
+### Venice
+
+Venice's base URL (`https://api.venice.ai/api/v1`) already includes the `/api/v1` version segment, so `_completions_path` is `/chat/completions` and `_models_path` is `/models` — the same double-prefix concern as Groq.
+
+Venice hosts open-weight models (Llama, Qwen, DeepSeek, GLM) alongside guardrail-stripped "uncensored" variants (e.g. `venice-uncensored-1.2`, `venice-uncensored-role-play`). Venice publishes a documented no-log/no-train data policy, which is why it is classified SOVEREIGN-eligible in `selection/sovereignty.py` — unlike NVIDIA NIM, OpenAI, Google, Cohere, and OpenRouter, which train on hosted-endpoint data by default or route to unknown backends.
 
 ## Adding a new provider
 

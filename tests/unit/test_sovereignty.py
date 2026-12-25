@@ -69,7 +69,7 @@ class TestDataSovereigntyEnum:
 class TestProviderClassification:
     def test_sovereign_eligible_providers(self) -> None:
         """[SOV-001 AC-2] Sovereign-eligible providers are correctly classified."""
-        sovereign_providers = ["groq", "together", "cerebras", "mistral", "local"]
+        sovereign_providers = ["groq", "together", "cerebras", "mistral", "local", "venice"]
         for provider in sovereign_providers:
             assert is_sovereign_eligible(provider), f"{provider} should be sovereign-eligible"
 
@@ -129,6 +129,7 @@ class TestFilterBySovereignty:
             _make_backend("together/test", "together"),
             _make_backend("cerebras/test", "cerebras"),
             _make_backend("mistral/test", "mistral"),
+            _make_backend("venice/test", "venice"),
             _make_backend("ollama/test", "local", BackendTier.LOCAL),
             _make_backend("anthropic/test", "anthropic"),
             _make_backend("openai/test", "openai"),
@@ -160,7 +161,7 @@ class TestFilterBySovereignty:
         candidates = self._all_provider_candidates()
         result = filter_by_sovereignty(candidates, DataSovereignty.SOVEREIGN)
         result_providers = {c.provider for c in result}
-        assert result_providers == {"groq", "together", "cerebras", "mistral", "local"}
+        assert result_providers == {"groq", "together", "cerebras", "mistral", "local", "venice"}
 
     def test_air_gapped_only_local(self) -> None:
         """[SOV-001 AC-6] AIR_GAPPED only allows local/self-hosted providers."""

@@ -18,6 +18,7 @@ from .nvidia import NvidiaBackend
 from .openai import OpenAIBackend
 from .openrouter import OpenRouterBackend
 from .together import TogetherBackend
+from .venice import VeniceBackend
 
 __all__ = [
     "AnthropicBackend",
@@ -31,6 +32,7 @@ __all__ = [
     "OpenAIBackend",
     "OpenRouterBackend",
     "TogetherBackend",
+    "VeniceBackend",
     "create_adapter",
 ]
 
@@ -48,6 +50,7 @@ _PROVIDER_MAP: types.MappingProxyType[str, type[GenerativeBackend]] = types.Mapp
         "openai": OpenAIBackend,
         "openrouter": OpenRouterBackend,
         "together": TogetherBackend,
+        "venice": VeniceBackend,
     }
 )
 

@@ -28,6 +28,7 @@ PROVIDER_SOVEREIGNTY: types.MappingProxyType[str, bool] = types.MappingProxyType
         "together": True,
         "cerebras": True,
         "mistral": True,
+        "venice": True,  # documented no-log/no-train policy, open-weight models
         "local": True,  # ollama — self-hosted, no egress
         # NOT sovereign-eligible
         "anthropic": False,

@@ -1,5 +1,5 @@
 state_dir: ./router_state
-admin_open: true
+admin_open: false
 catalog_ttl_hours: 24
 budget_flush_interval_s: 5
 default_top_n: 12

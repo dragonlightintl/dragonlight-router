@@ -1,7 +1,7 @@
 # Router as Transparent LLM Proxy
 
 **Status:** Draft
-**Author:** Korrigon / Claude
+**Author:** Korrigon
 **Date:** 2026-06-25
 **Version:** 0.1.0
 

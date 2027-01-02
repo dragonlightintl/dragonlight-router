@@ -43,3 +43,6 @@ Thumbs.db
 *.swp
 *.swo
 *~
+
+# Run logs — never commit
+spectrography_results/*.log
